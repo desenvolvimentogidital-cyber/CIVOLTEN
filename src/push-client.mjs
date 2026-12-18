@@ -6,7 +6,7 @@ export const newSiteLeadIds = (before,after)=>{
  return (Array.isArray(after)?after:[]).filter(x=>x.status==='novo'&&!seen.has(x.id)).map(x=>x.id);
 };
 const pushURL='https://rvhnuowqfdugcecgmxnv.supabase.co/functions/v1/civolten-push';
-const supported=()=>typeof window!=='undefined'&&window.isSecureContext&&
+const supported=()=>typeof window!=='undefined'&&window.location?.origin!=='https://appassets.androidplatform.net'&&window.isSecureContext&&
  'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 function keyBytes(b64){
  const padded=b64.replace(/-/g,'+').replace(/_/g,'/');

@@ -1,0 +1,54 @@
+name: CIVOLTEN Android APK de teste
+on:
+  push:
+    branches: ['android/apk-teste']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar e validar aplicação web
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+          npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Preparar Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Empacotar versão atual e ativos
+        run: |
+          mkdir -p android/app/src/main/assets android/app/src/main/res/drawable
+          cp -a dist/. android/app/src/main/assets/
+          cp assets/icon-192.png android/app/src/main/res/drawable/civolten_icon.png
+          test -s android/app/src/main/assets/app.js
+      - name: Compilar APK debug
+        run: gradle -p android --no-daemon assembleDebug
+      - name: Verificar assinatura e pacote
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          mkdir -p apk
+          cp "$APK" apk/CIVOLTEN-teste.apk
+          sha256sum apk/CIVOLTEN-teste.apk > apk/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CIVOLTEN-APK-teste
+          path: apk/
+          if-no-files-found: error
+          retention-days: 30

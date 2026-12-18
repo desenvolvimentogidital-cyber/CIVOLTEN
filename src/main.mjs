@@ -48,6 +48,8 @@ const auth=E2E?createE2EClient():
  createClient(SUPABASE_URL,SUPABASE_PUBLIC_KEY,{
   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
  }):null);
+const NATIVE_ANDROID=location.origin==='https://appassets.androidplatform.net';
+const AUTH_REDIRECT=NATIVE_ANDROID?'https://civolten.vercel.app/':location.origin+'/';
 const recoveryToken=new URLSearchParams(location.search).get('token');
 const deepLinkSite=new URLSearchParams(location.search).get('abrir')==='solicitacoes';
 let deferredAppInstallPrompt=null;
@@ -157,7 +159,7 @@ async function submitLogin(form){
    delayToast('Senha atualizada. Entre novamente com sua nova senha.');
   }else if(state.authMode==='reset'){
    const result=await auth.auth.resetPasswordForEmail(fields.email.trim(),{
-    redirectTo:location.origin+'/'});
+    redirectTo:AUTH_REDIRECT});
    if(result.error)throw Error(authMessage(result.error,'reset'));
    state.authMode='login';
    state.authError='Se houver uma conta neste e-mail, você receberá instruções de recuperação. Confira também o spam.';
@@ -166,7 +168,7 @@ async function submitLogin(form){
    const email=fields.email.trim();
    const result=creating?
     await auth.auth.signUp({email,password:fields.password,
-     options:{data:{name:fields.name},emailRedirectTo:location.origin+'/'}}):
+     options:{data:{name:fields.name},emailRedirectTo:AUTH_REDIRECT}}):
     await auth.auth.signInWithPassword({email,password:fields.password});
    if(result.error){
     // Quando o Supabase informa conta existente (Confirm Email desligado),
@@ -1961,7 +1963,7 @@ modal.addEventListener('change',event=>{
 });
 modal.addEventListener('click',event=>{if(event.target===modal)closeEditor();});
 modal.addEventListener('cancel',event=>{event.preventDefault();closeEditor();});
-if('serviceWorker' in navigator&&!E2E)
+if('serviceWorker' in navigator&&!E2E&&!NATIVE_ANDROID)
  window.addEventListener('load',()=>{
   const previouslyControlled=Boolean(navigator.serviceWorker.controller);
   // Não interrompe formulários nem edições: o usuário decide quando recarregar.
