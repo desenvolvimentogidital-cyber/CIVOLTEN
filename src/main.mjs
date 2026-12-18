@@ -13,6 +13,7 @@ import {signupOutcome,authMessage,repeatedSignupMessage,pendingEmailMessage} fro
 import {fresh,safeLoad,safeSave,validate,summary,employeeCost,variableMonthly,variableQuantity,brl} from './calc.mjs';
 import {validateCompany,companyConfig,THEMES} from './pricing.mjs';
 import {companyView,appearanceView,pricingPreview} from './settings-ui.mjs';
+import {subcontractView,refreshSubcontract} from './subcontract-ui.mjs';
 import {validateEntry,reportCsv,localToday,currentMonth} from './finance.mjs';
 import {financeView,reportsView,ledgerEditorView} from './finance-ui.mjs';
 import {createService,createPricingSnapshot,validateBudget,validateBudgetItem,budgetCsv,priceBudget} from './budget.mjs';
@@ -85,6 +86,7 @@ function render(){
  }
  else if(state.view==='company')html=companyView(state.data,state.quoteHours,state.quoteExtra);
  else if(state.view==='appearance')html=appearanceView(state.data.company);
+ else if(state.view==='subcontracts')html=subcontractView(state.data.company);
  else if(state.view==='budgets')html=budgetsView(state.data);
  else if(state.view==='clients')html=clientsView([...state.nfseClients,...state.individualClients],state.nfseNotice);
  else if(state.view==='nfse')html=nfseView(state.nfseDraft||nfseNewDraft(state.data.company),state.nfseStep,(state.data.budgets||[]).filter(b=>b.demo===false),{drafts:state.nfseDrafts,clients:state.nfseClients,loaded:state.nfseLoaded,notice:state.nfseNotice});
@@ -221,7 +223,7 @@ async function signOut(){
 }
 function go(view){
  if(view==='soon'){delayToast('Este recurso será construído na próxima etapa.');return;}
- if(!['home','costs','team','more','finance','reports','company','appearance','budgets','budget-edit','catalog','works','work-detail','field-progress','inbox','inbox-detail','site-leads','nfse','materials','clients'].includes(view))return;
+ if(!['home','costs','team','more','finance','reports','company','appearance','subcontracts','budgets','budget-edit','catalog','works','work-detail','field-progress','inbox','inbox-detail','site-leads','nfse','materials','clients'].includes(view))return;
  if(['clients','budget-edit'].includes(view)){void refreshNfseRecords(true);}
  if(view==='nfse'&&!state.nfseDraft){
   state.nfseDraft=nfseNewDraft(state.data.company);state.nfseStep=1;
@@ -1878,6 +1880,7 @@ mount.addEventListener('input',event=>{
   });
   return;
  }
+ if(event.target.closest('#subcontract-form')){refreshSubcontract(mount);return;}
  if(updateBudgetField(event.target))return;
  if(event.target.matches('[data-pricing-input]')){
   if(event.target.name==='quoteHours')state.quoteHours=event.target.value;
@@ -1903,6 +1906,7 @@ mount.addEventListener('submit',event=>{
  if(event.target.id==='client-form'){event.preventDefault();void saveClientForm(event.target);return;}
  if(event.target.id==='budget-form'){event.preventDefault();void saveBudget(event.target);return;}
  if(event.target.id==='company-form'){event.preventDefault();void saveCompanySettings(event.target);return;}
+ if(event.target.id==='subcontract-form'){event.preventDefault();refreshSubcontract(mount);return;}
  if(event.target.id!=='auth-form')return;
  event.preventDefault();submitLogin(event.target);
 });

@@ -227,6 +227,7 @@ export function moreView(user,data,siteUnread=0,pushState='inactive',pushBusy=fa
  '<button type="button" data-action="push-toggle" class="settings-row" '+(pushBusy?'disabled':'')+'>'+icon('bell',21)+(pushState==='active'?' Desativar notificações neste celular':pushState==='blocked'?' Permissão bloqueada: consulte o celular':pushState==='unsupported'?' Notificações indisponíveis neste navegador':' Ativar avisos no celular')+icon('chevron',17)+'</button>'+ 
  '<button type="button" data-action="install-app" class="settings-row">'+icon('home',21)+' Instalar CIVOLTEN no celular '+icon('chevron',17)+'</button>'+ 
  '<button data-go="works" class="settings-row">'+icon('building',21)+' Obras, medições e execução '+icon('chevron',17)+'</button>'+ 
+  '<button data-go="subcontracts" class="settings-row">'+icon('users',21)+' Empreitadas por produção '+icon('chevron',17)+'</button>'+ 
  '<button data-go="company" class="settings-row">'+icon('building',21)+' Empresa e precificação '+icon('chevron',17)+'</button>'+
  '<button data-go="appearance" class="settings-row">'+icon('chart',21)+' Cores do aplicativo '+icon('chevron',17)+'</button>'+
  '<button data-action="payroll-settings" class="settings-row">'+icon('settings',21)+' Encargos CLT da empresa '+icon('chevron',17)+'</button>'+
