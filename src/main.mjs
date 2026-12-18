@@ -14,6 +14,8 @@ import {fresh,safeLoad,safeSave,validate,summary,employeeCost,variableMonthly,va
 import {validateCompany,companyConfig,THEMES} from './pricing.mjs';
 import {companyView,appearanceView,pricingPreview} from './settings-ui.mjs';
 import {subcontractView,refreshSubcontract} from './subcontract-ui.mjs';
+import {fetchContractors,saveContractor,validateContractor} from './contractors.mjs';
+import {contractorsView,contractorDialog} from './contractors-ui.mjs';
 import {validateEntry,reportCsv,localToday,currentMonth} from './finance.mjs';
 import {financeView,reportsView,ledgerEditorView} from './finance-ui.mjs';
 import {createService,createPricingSnapshot,createSubcontractSnapshot,validateBudget,validateBudgetItem,budgetCsv,priceBudget} from './budget.mjs';
@@ -62,7 +64,7 @@ const state={
  cloudError:null,budgetDraft:null,budgetError:'',workId:null,replyId:null,replyFilter:'all',replySearch:'',siteLeads:[],siteLeadsInitialized:false,siteLeadsLoading:false,siteLeadsError:'',pushState:'inactive',pushBusy:false,fieldFilter:'all',fieldSearch:'',catalogCategory:'all',catalogBack:'budgets',catalogImport:null,catalogSearch:'',budgetCatalogSearch:'',
  authBusy:false,authError:'',busy:false,editor:null,toastTimer:null,
  individualClients:[],nfseDraft:null,nfseStep:1,nfseId:null,nfseDrafts:[],nfseClients:[],nfseLoaded:false,nfseLoading:false,nfseSaving:false,nfseLookup:false,nfseNotice:'',
- checkedSession:false
+ checkedSession:false,contractorsOwner:null,contractors:[],contractorsLoading:false,contractorsError:'',contractorsRequest:0
 };
 const delayToast=(text)=>{
  toastNode.textContent=text;toastNode.hidden=false;
@@ -89,6 +91,7 @@ function render(){
  else if(state.view==='company')html=companyView(state.data,state.quoteHours,state.quoteExtra);
  else if(state.view==='appearance')html=appearanceView(state.data.company);
  else if(state.view==='subcontracts')html=subcontractView(state.data.company);
+ else if(state.view==='contractors')html=contractorsView(state.contractorsOwner===state.user.id?state.contractors:[],state.contractorsLoading,state.contractorsError);
  else if(state.view==='budgets')html=budgetsView(state.data);
  else if(state.view==='clients')html=clientsView([...state.nfseClients,...state.individualClients],state.nfseNotice);
  else if(state.view==='nfse')html=nfseView(state.nfseDraft||nfseNewDraft(state.data.company),state.nfseStep,(state.data.budgets||[]).filter(b=>b.demo===false),{drafts:state.nfseDrafts,clients:state.nfseClients,loaded:state.nfseLoaded,notice:state.nfseNotice});
@@ -217,7 +220,7 @@ async function signOut(){
  state.busy=true;delayToast('Saindo da sua conta...');
  try{
   const r=await auth.auth.signOut();if(r?.error)throw Error(r.error.message||'Falha ao sair');
-  state.user=null;state.data=fresh();state.cloudError=null;state.budgetDraft=null;state.budgetError='';state.view=deepLinkSite?'site-leads':'home';state.authMode='login';
+  state.user=null;state.data=fresh();state.contractorsOwner=null;state.contractors=[];state.contractorsRequest++;state.contractorsLoading=false;state.contractorsError='';state.cloudError=null;state.budgetDraft=null;state.budgetError='';state.view=deepLinkSite?'site-leads':'home';state.authMode='login';
   state.authError='';state.siteLeads=[];state.siteLeadsInitialized=false;state.pushState='inactive';
   state.individualClients=[];state.nfseDraft=null;state.nfseId=null;state.nfseStep=1;state.nfseDrafts=[];state.nfseClients=[];state.nfseLoaded=false;state.nfseNotice='';updateDeviceBadge(0);render();delayToast('Sessão encerrada. Seus dados locais foram preservados.');
  }catch(err){delayToast(err.message||'Não foi possível sair.');}
@@ -225,7 +228,7 @@ async function signOut(){
 }
 function go(view){
  if(view==='soon'){delayToast('Este recurso será construído na próxima etapa.');return;}
- if(!['home','costs','team','more','finance','reports','company','appearance','subcontracts','budgets','budget-edit','catalog','works','work-detail','field-progress','inbox','inbox-detail','site-leads','nfse','materials','clients'].includes(view))return;
+ if(!['home','costs','team','more','finance','reports','company','appearance','subcontracts','contractors','budgets','budget-edit','catalog','works','work-detail','field-progress','inbox','inbox-detail','site-leads','nfse','materials','clients'].includes(view))return;
  if(['clients','budget-edit'].includes(view)){void refreshNfseRecords(true);}
  if(view==='nfse'&&!state.nfseDraft){
   state.nfseDraft=nfseNewDraft(state.data.company);state.nfseStep=1;
@@ -240,11 +243,39 @@ function go(view){
  if(view==='works')state.workId=null;
  if(view==='inbox')state.replyId=null;
  state.view=view;render();
+ if(view==='contractors')void refreshContractors();
  if(view==='site-leads')void refreshSiteLeads();
  if(view==='nfse'&&!state.nfseLoaded)void refreshNfseRecords();
  if(window.scrollY)window.scrollTo({top:0,behavior:'instant'});
 }
 
+async function refreshContractors(){
+ const owner=state.user?.id;if(!owner||!auth)return;
+ const token=++state.contractorsRequest;
+ if(state.contractorsOwner!==owner){state.contractors=[];state.contractorsOwner=owner;}
+ state.contractorsLoading=true;state.contractorsError='';if(state.view==='contractors')render();
+ try{const rows=await fetchContractors(auth,owner);if(state.user?.id===owner&&token===state.contractorsRequest)state.contractors=rows;}
+ catch(err){if(state.user?.id===owner&&token===state.contractorsRequest)state.contractorsError=String(err.message||err);}
+ finally{if(state.user?.id===owner&&token===state.contractorsRequest){state.contractorsLoading=false;if(state.view==='contractors')render();}}
+}
+function openContractor(id=null){
+ if(!state.user||state.contractorsOwner!==state.user.id||state.contractorsLoading||state.contractorsError||state.busy)return;
+ const row=id?state.contractors.find(x=>x.id===id):{};if(!row)return;
+ state.editor={kind:'contractor',id,owner:state.user.id};modal.innerHTML=contractorDialog(row);modal.showModal();
+}
+async function saveContractorForm(form){
+ if(state.editor?.kind!=='contractor'||state.editor.owner!==state.user?.id||state.busy)return;
+ const owner=state.user.id,editor=state.editor,button=form.querySelector('[type=submit]'),error=form.querySelector('#contractor-error');
+ state.busy=true;if(button)button.disabled=true;
+ try{
+  const row=validateContractor({...Object.fromEntries(new FormData(form)),id:editor.id||crypto.randomUUID()});
+  await saveContractor(auth,owner,row);
+  if(state.user?.id!==owner)return;
+  if(state.editor===editor)closeEditor();
+  await refreshContractors();delayToast('Equipe terceirizada salva no banco.');
+ }catch(err){if(state.user?.id===owner&&error){error.textContent=String(err.message||err);error.hidden=false;}}
+ finally{state.busy=false;if(button)button.disabled=false;}
+}
 async function refreshPushState(){
  if(!state.user)return;
  const next=await pushStatus();
@@ -1772,6 +1803,9 @@ mount.addEventListener('click',async event=>{
  if(b.dataset.finFilter){state.finFilter=b.dataset.finFilter;render();return;}
  if(b.dataset.themeChoice){await chooseTheme(b.dataset.themeChoice);return;}
  const action=b.dataset.action;
+ if(action==='contractor-new'){openContractor();return;}
+ if(action==='contractor-edit'){openContractor(b.dataset.id);return;}
+ if(action==='contractor-refresh'){void refreshContractors();return;}
  if(action==='auth-mode'){
   state.authMode=b.dataset.mode;state.authError='';render();
  }else if(action==='toggle-password'){
@@ -1957,6 +1991,7 @@ modal.addEventListener('input',event=>{
    refreshBudgetServiceEstimate();
 });
 modal.addEventListener('submit',event=>{
+ if(event.target.id==='contractor-form'){event.preventDefault();void saveContractorForm(event.target);return;}
  if(event.target.id==='material-form'){event.preventDefault();void saveMaterial(event.target);return;}
  if(event.target.id==='supplier-form'){event.preventDefault();void saveSupplier(event.target);return;}
  if(event.target.id==='material-movement-form'){event.preventDefault();void saveMaterialMovement(event.target);return;}
