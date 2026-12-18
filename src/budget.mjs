@@ -6,6 +6,7 @@ import {companyConfig,capacity,quoteFromCost} from './pricing.mjs';
 import {validDate,localToday} from './finance.mjs';
 import {validateSchedule,schedulePlan} from './budget-schedule.mjs';
 import {catalogHours} from './service-catalog.mjs';
+import {calculateSubcontract} from './subcontract.mjs';
 
 // Compatibilidade histórica: nunca incluir na seleção de novos orçamentos.
 export const DEMO_SERVICES=Object.freeze([
@@ -79,6 +80,7 @@ export function validateBudgetItem(row){
  if(hhMin!==null&&hhMax!==null&&hhMin>hhMax)throw Error('Faixa de produtividade inválida.');
  const crewComposition=source==='internal'?safeText(row.crewComposition||'',180,'Equipe estimada'):'';
  return {id,source,sourceCode,description,unit,quantity,laborHours,directCost,
+  ...(row.contractorRate!=null&&String(row.contractorRate).trim()!==''?{contractorRate:moneyCheck(row.contractorRate,'Custo terceirizado por unidade'),contractorExtra:moneyCheck(row.contractorExtra??0,'Outras despesas do item')}:{}),
   ...(source==='internal'?{roles,reference,crewComposition,hhMin,hhMax}:{} )};
 }
 export function validateCommercial(raw={}){
@@ -136,7 +138,15 @@ export function createPricingSnapshot(data){
   taxPct:cfg.taxPct,marginPct:cfg.marginPct,companyName:cfg.companyName||'CIVOLTEN',
   capturedOn:localToday()};
 }
+export function createSubcontractSnapshot(company, tax, margin){
+ return validateBudgetSnapshot({mode:'subcontract',taxPct:tax,marginPct:margin,companyName:company?.companyName||'CIVOLTEN',capturedOn:localToday()});
+}
 export function validateBudgetSnapshot(raw){
+ if(raw.mode==='subcontract'){
+  const tax=decimal(raw.taxPct),margin=decimal(raw.marginPct);
+  if(tax===null||margin===null||!quoteFromCost(100,{reviewed:true,taxPct:tax,marginPct:margin}))throw Error('Informe imposto e margem válidos (soma menor que 100%).');
+  return {mode:'subcontract',taxPct:tax,marginPct:margin,companyName:safeText(raw.companyName,160,'Nome da empresa'),capturedOn:validDate(raw.capturedOn)?raw.capturedOn:localToday()};
+ }
  const cost=Number(raw.monthlyCostCents),hours=Number(raw.productiveHours),
   tax=Number(raw.taxPct),margin=Number(raw.marginPct);
  if(!Number.isSafeInteger(cost)||cost<=0||!Number.isFinite(hours)||hours<=0||
@@ -159,6 +169,7 @@ export function validateBudgetSnapshot(raw){
 export function budgetQuantityEstimate(snapshot,hours,quantity,extraDirect=0){
  if(!snapshot)return null;
  const p=validateBudgetSnapshot(snapshot);
+ if(p.mode==='subcontract')return null;
  const hh=decimal(hours),qty=decimal(quantity);
  const extra=extraDirect==null||String(extraDirect).trim()===''?0:decimal(extraDirect);
  if(hh===null||hh<=0||hh>10000||qty===null||qty<=0||qty>100000||
@@ -189,11 +200,31 @@ const splitSelling=(selling,labor,materials)=>{
  const laborSelling=cost>0?Math.floor(selling*labor/cost):selling;
  return {laborSelling,materialsSelling:selling-laborSelling};
 };
+export function subcontractItemEstimate(snapshot,item){
+ const p=validateBudgetSnapshot(snapshot);
+ if(p.mode!=='subcontract')throw Error('Selecione a modalidade empreitada.');
+ return calculateSubcontract({teams:1,days:1,daily:'1',quantity:item.quantity,teamRate:item.contractorRate,extras:item.contractorExtra??0,tax:p.taxPct,margin:p.marginPct,offered:''});
+}
+function priceSubcontractBudget(raw,p){
+ if(raw.commercial?.laborOnly!==true)throw Error('Empreitada disponível somente para mão de obra neste ciclo.');
+ const rows=raw.items.map(item=>{
+  const r=validateBudgetItem(item);
+  if(r.directCost!==0||r.source==='demo')throw Error('Revise o escopo de mão de obra.');
+  const q=subcontractItemEstimate(p,r);
+  return {...r,hours:0,labor:q.crew,materials:0,cost:q.cost,selling:q.sales,tax:q.taxes,laborSelling:q.sales,materialsSelling:0,unitSelling:q.unitSelling};
+ });
+ const sum=key=>rows.reduce((total,row)=>total+row[key],0);
+ const totalCost=sum('cost'),totalSale=sum('selling'),totalTax=sum('tax');
+ if(!Number.isSafeInteger(totalCost)||!Number.isSafeInteger(totalSale)||totalSale>99999999999999)throw Error('Valor final excedeu o limite.');
+ return {rows,totalCost,totalSale,totalTax,totalHours:0,totalLaborSale:totalSale,totalMaterialsSale:0,profit:totalSale-totalCost-totalTax,snapshot:p,quantity:rows.length,pricingMode:'subcontract'};
+}
 export function priceBudget(raw){
  const snapshot=raw?.pricing;
  if(!snapshot)return null;
  const p=validateBudgetSnapshot(snapshot);
  if(!Array.isArray(raw.items)||!raw.items.length)return null;
+ if(p.mode==='subcontract')return priceSubcontractBudget(raw,p);
+ if(raw.items.some(x=>x.contractorRate!=null))throw Error('Itens terceirizados requerem base de empreitada.');
  if(raw.commercial?.laborOnly===true&&raw.items.some(x=>Number(x.directCost??0)!==0))
   throw Error('Proposta somente de mão de obra não pode cobrar adicionais ou materiais.');
  if(raw.demo===false&&raw.items.some(item=>!Number.isFinite(Number(item.laborHours))||Number(item.laborHours)<=0))
@@ -269,6 +300,10 @@ export function budgetCsv(budget){
   throw Error('Revise os servicos e os custos do orcamento anterior antes de exportar.');
  const p=priceBudget(budget);
  if(!p)throw Error('Configure a empresa e calcule os preços antes de exportar.');
+ if(p.pricingMode==='subcontract'){
+  const cells=[['Orçamento CIVOLTEN — empreitada',budget.title],['Cliente',budget.customer],['Obra',budget.project],['Total de venda (R$)',(p.totalSale/100).toFixed(2)],['Serviço','Unidade','Quantidade','Custo terceirizado por unidade (R$)','Outras despesas do item (R$)','Venda total (R$)'],...p.rows.map(r=>[r.description,r.unit,r.quantity,r.contractorRate,r.contractorExtra,(r.selling/100).toFixed(2)])];
+  return '\uFEFF'+cells.map(row=>row.map(csvSafe).join(';')).join('\r\n');
+ }
  const cells=[
  [ 'Orçamento CIVOLTEN',budget.title],['Cliente',budget.customer],
  ['Obra',budget.project],['Local',budget.location],['Validade',budget.expiresOn||''],

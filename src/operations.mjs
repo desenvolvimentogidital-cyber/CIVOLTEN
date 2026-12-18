@@ -16,6 +16,7 @@ export const statusLabel={approved:'Aprovada',in_progress:'Em execução',
 export const measuredStatus={draft:'A conferir',approved:'Aprovada'};
 export const numberBR=x=>Number(x).toLocaleString('pt-BR',{maximumFractionDigits:3});
 export function createWorkOrder(budget,fields={},id){
+ if(budget?.pricing?.mode==='subcontract')throw Error('Ordens de serviço por empreitada ainda não liberadas.');
  if(!uuid.test(id||''))throw Error('Identificador da obra inválido.');
  if(budget?.demo!==false||budget?.commercial?.laborOnly!==true)
   throw Error('Somente propostas de mão de obra revisadas podem virar ordem de serviço.');

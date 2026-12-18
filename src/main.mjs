@@ -16,7 +16,7 @@ import {companyView,appearanceView,pricingPreview} from './settings-ui.mjs';
 import {subcontractView,refreshSubcontract} from './subcontract-ui.mjs';
 import {validateEntry,reportCsv,localToday,currentMonth} from './finance.mjs';
 import {financeView,reportsView,ledgerEditorView} from './finance-ui.mjs';
-import {createService,createPricingSnapshot,validateBudget,validateBudgetItem,budgetCsv,priceBudget} from './budget.mjs';
+import {createService,createPricingSnapshot,createSubcontractSnapshot,validateBudget,validateBudgetItem,budgetCsv,priceBudget} from './budget.mjs';
 import {budgetsView,budgetEditorView,budgetPreview,budgetServiceDialog,budgetServiceEstimate,budgetCatalogResults,budgetSchedulePreview,getBudgetSchedule} from './budget-ui.mjs';
 import {scheduleCsv,suggestExecutionTerm} from './budget-schedule.mjs';
 import {workSchedulePlan,printableFieldSchedule} from './schedule-print.mjs';
@@ -655,7 +655,7 @@ function cloneBudget(id){
   laborHours:item.source==='demo'?'':item.laborHours
  }));
  next.commercial={...(next.commercial||{}),laborOnly:true};
- next.pricing=createPricingSnapshot(state.data);
+ next.pricing=original.pricing?.mode==='subcontract'?structuredClone(original.pricing):createPricingSnapshot(state.data);
  state.budgetCatalogSearch='';state.budgetDraft=next;state.budgetError='';
  go('budget-edit');
  delayToast('Cópia de mão de obra criada. Confira HH, escopo e valores antes de salvar.');
@@ -700,8 +700,14 @@ function updateBudgetField(element){
   if(field&&client)field.value=client.legal_name;
   return true;
  }
+ if(key==='subcontractTax'||key==='subcontractMargin'){
+  if(draft.pricing?.mode!=='subcontract')return true;
+  draft.pricing={...draft.pricing,[key==='subcontractTax'?'taxPct':'marginPct']:element.value};
+  const node=mount.querySelector('#budget-price-preview');if(node)node.innerHTML=budgetPreview(draft);return true;
+ }
  if(key==='laborOnly'){
   const next=element.value==='true';
+  if(draft.pricing?.mode==='subcontract'&&!next){element.value='true';delayToast('Empreitada disponível somente para mão de obra.');return true;}
   if(next&&draft.items.some(item=>Number(item.directCost||0)>0)){
    element.value='false';
    delayToast('Há materiais ou equipamentos informados nos serviços. Zere esses valores antes de mudar para somente mão de obra.');
@@ -865,6 +871,7 @@ function saveBudgetService(form){
   const input=Object.fromEntries(new FormData(form));
   const service=validateBudgetItem({...state.editor.service,...input,
    ...(state.budgetDraft.commercial?.laborOnly===true?{directCost:0}:{})});
+  if(state.budgetDraft.pricing?.mode==='subcontract'&&!(service.contractorRate>0))throw Error('Informe o custo terceirizado por unidade.');
   const index=state.budgetDraft.items.findIndex(item=>item.id===service.id);
   if(state.editor.id){
    if(index<0)throw Error('Serviço não encontrado no orçamento.');
@@ -902,8 +909,18 @@ function regularizeBudget(){
  render();
  delayToast('Revise cada serviço, preencha os custos e atualize a precificação antes de salvar ou emitir a proposta.');
 }
+function switchBudgetMode(){
+ const d=state.budgetDraft;if(!d||d.items.length||d.id&&((state.data.works||[]).some(w=>w.budgetId===d.id)||(state.data.invites||[]).some(i=>i.budgetId===d.id)))return;
+ if(d.pricing?.mode==='subcontract')d.pricing=createPricingSnapshot(state.data);
+ else{
+  const cfg=companyConfig(state.data.company);
+  d.pricing={mode:'subcontract',taxPct:cfg.reviewed?cfg.taxPct:'',marginPct:cfg.reviewed?cfg.marginPct:'',companyName:cfg.companyName||'CIVOLTEN',capturedOn:localToday()};
+  d.commercial={...d.commercial,laborOnly:true,schedule:{goal:'crew',pricingMode:'hours',startDate:localToday()}};
+ }
+ render();
+}
 function refreshBudgetPricing(){
- if(!state.budgetDraft)return;
+ if(!state.budgetDraft||state.budgetDraft.pricing?.mode==='subcontract')return;
  const base=createPricingSnapshot(state.data);
  if(!base){state.budgetError='Complete os custos e a configuração da empresa antes de atualizar o preço.';render();return;}
  state.budgetDraft.pricing=base;state.budgetError='';render();
@@ -1097,6 +1114,7 @@ async function createInviteForBudget(budgetId){
  if(state.busy||state.cloudError||!state.user)return;
  const budget=state.data.budgets.find(x=>x.id===budgetId);
  if(!budget)return delayToast('Salve primeiro a proposta no banco.');
+ if(budget.pricing?.mode==='subcontract')return delayToast('Aceite online de empreitada ainda não liberado.');
  if(state.data.invites.some(x=>x.budgetId===budgetId))
   return delayToast('Esta proposta já possui um link. Use copiar link ou duplique a proposta.');
  if(state.data.works.some(x=>x.budgetId===budgetId))
@@ -1199,6 +1217,7 @@ function openWorkApproval(budgetId){
  if(state.busy||state.cloudError)return;
  const b=state.data.budgets.find(x=>x.id===budgetId);
  if(!b)return delayToast('Salve o orçamento no Supabase antes de criar a obra.');
+ if(b.pricing?.mode==='subcontract')return delayToast('Ordens de serviço por empreitada ainda não liberadas.');
  const invitation=state.data.invites.find(x=>x.budgetId===budgetId);
  if(invitation&&invitation.status!=='accepted')
   return delayToast(invitation.status==='pending'?'Aguarde a resposta do cliente ao PDF.':
@@ -1811,6 +1830,7 @@ mount.addEventListener('click',async event=>{
  else if(action==='budget-edit-item'){editBudgetItem(b.dataset.id);}
  else if(action==='budget-remove-item'){removeBudgetItem(b.dataset.id);}
  else if(action==='budget-regularize'){regularizeBudget();}
+ else if(action==='budget-switch-mode'){switchBudgetMode();}
  else if(action==='budget-refresh-pricing'){refreshBudgetPricing();}
  else if(action==='budget-schedule-term'){applyScheduleTerm();}
  else if(action==='budget-schedule-export'){exportSchedule();}
@@ -1933,7 +1953,7 @@ modal.addEventListener('input',event=>{
  if(['salary','benefits','extras'].includes(event.target.name))refreshCltPreview();
  if(['unitCost','monthQty'].includes(event.target.name))refreshVariableCostPreview();
  if(event.target.form?.id==='budget-service-form'&&
-    ['laborHours','directCost','quantity','unit'].includes(event.target.name))
+    ['laborHours','directCost','quantity','unit','contractorRate','contractorExtra'].includes(event.target.name))
    refreshBudgetServiceEstimate();
 });
 modal.addEventListener('submit',event=>{

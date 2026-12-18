@@ -1,6 +1,6 @@
 // Interface responsiva de orçamento com catálogo interno e histórico compatível.
 import {summary,brl} from './calc.mjs';
-import {priceBudget,budgetQuantityEstimate} from './budget.mjs';
+import {priceBudget,budgetQuantityEstimate,subcontractItemEstimate} from './budget.mjs';
 import {catalogRows} from './service-catalog.mjs';
 import {icon,e} from './views.mjs';
 import {printableBudget} from './budget-print.mjs';
@@ -61,11 +61,11 @@ export function budgetsView(data){
      '<button type="button" class="outlined-button budget-work-launch" data-action="inbox-open" data-id="'+e(invitation.id)+'">'+
       icon('mail',18)+' Ver resposta do cliente na Central</button>':''):'')+
   (linked?'<button type="button" class="outlined-button budget-work-launch" data-action="work-open" data-id="'+e(linked.id)+'">'+icon('building',18)+' Abrir obra · '+e(linked.contractRef)+'</button>':
-  (b.demo===false&&b.commercial?.laborOnly===true&&price&&
+  (b.pricing?.mode!=='subcontract'&&b.demo===false&&b.commercial?.laborOnly===true&&price&&
    (!invitation||invitation.status==='accepted')?
    '<button type="button" class="outlined-button budget-work-launch" data-action="work-approve-budget" data-id="'+e(b.id)+'">'+icon('check',18)+
     (invitation?.status==='accepted'?' Formalizar aceite recebido e abrir obra':' Registrar aceite e abrir obra')+'</button>':''))+
- (b.demo===false&&b.commercial?.laborOnly===true&&price&&!linked?
+ (b.pricing?.mode!=='subcontract'&&b.demo===false&&b.commercial?.laborOnly===true&&price&&!linked?
   (!invitation?'<button type="button" class="gold-button budget-work-launch" data-action="budget-invite-create" data-id="'+e(b.id)+'">'+icon('mail',18)+' Gerar botão de aceite no PDF</button>':
    invitation.status!=='revoked'?
    '<button type="button" class="outlined-button budget-work-launch" data-action="budget-invite-copy" data-id="'+e(b.id)+'">'+icon('file',18)+' Copiar link para enviar ao cliente</button>':''):'')+
@@ -80,6 +80,7 @@ export function budgetsView(data){
 }
 function itemRow(item,index,snapshot,pricedRow=null,laborOnly=false){
  const quantity=Number(item.quantity).toLocaleString('pt-BR',{maximumFractionDigits:3});
+ if(snapshot?.mode==='subcontract')return '<article class="budget-item budget-item-compact" data-budget-item="'+e(item.id)+'"><h3>'+e(item.description)+'</h3><p>'+quantity+' '+e(item.unit)+' · custo contratado '+money(Math.round(Number(item.contractorRate)*100))+'/'+e(item.unit)+'</p>'+(pricedRow?'<p>Venda total: <b>'+money(pricedRow.selling)+'</b></p>':'')+'<button type="button" class="budget-item-edit" data-action="budget-edit-item" data-id="'+e(item.id)+'">Editar serviço</button><button type="button" class="budget-remove" data-action="budget-remove-item" data-id="'+e(item.id)+'">Remover</button></article>';
  const hours=Number(item.laborHours).toLocaleString('pt-BR',{maximumFractionDigits:3});
  const cost=money(Math.round(Number(item.directCost??0)*100));
  let quote=null;try{quote=budgetQuantityEstimate(snapshot,item.laborHours,item.quantity,laborOnly?0:item.directCost)}catch{};
@@ -105,6 +106,9 @@ const serviceField=(label,name,value,type='text',params='')=>
  (type==='number'?'inputmode="decimal" min="0" step="any" ':'')+params+'></label>';
 // Exibe automaticamente os valores atuais sem exigir preenchimento de campo calculado.
 export function budgetServiceEstimate(fields,snapshot,pricingMode='hours',laborOnly=false){
+ if(snapshot?.mode==='subcontract'){
+  try{const q=subcontractItemEstimate(snapshot,fields);return '<div class="budget-unit-summary"><div><span>Equipe terceirizada</span><strong>'+money(q.crew)+'</strong></div><div><span>Despesas adicionais</span><strong>'+money(q.extras)+'</strong></div><div><span>Tributos estimados</span><strong>'+money(q.taxes)+'</strong></div><div><span>Resultado estimado</span><strong>'+money(q.profit)+'</strong></div><div><span>Venda por unidade</span><strong>'+money(q.unitSelling)+'</strong></div><div class="budget-full-quote"><span>Venda total</span><strong>'+money(q.sales)+'</strong></div></div>';}catch(err){return error(err.message);}
+ }
  if(!snapshot)return '<p class="fin-helper">O custo por HH será calculado quando a empresa tiver custos mensais e capacidade produtiva configurados.</p>';
  let quote=null;try{quote=budgetQuantityEstimate(snapshot,fields?.laborHours,fields?.quantity,laborOnly?0:fields?.directCost)}catch{}
  if(!quote)return '<p class="fin-helper">Informe quantidade maior que zero e produtividade HH/un maior que zero para calcular o total.</p>';
@@ -146,11 +150,11 @@ export function budgetServiceDialog(service,editing=false,snapshot=null,pricingM
  '<div class="budget-service-grid">'+
  serviceField('Unidade','unit',service.unit,'text','maxlength="20" required')+
  serviceField('Quantidade','quantity',service.quantity,'number','max="100000" required')+
- serviceField('Produtividade adotada (HH por unidade)','laborHours',service.laborHours,'number','max="10000" required')+
+ (snapshot?.mode==='subcontract'?serviceField('Custo terceirizado por unidade (R$)','contractorRate',service.contractorRate??'','number','min="0.01" max="999999999" required')+serviceField('Outras despesas totais do item (R$)','contractorExtra',service.contractorExtra??0,'number','max="999999999"')+ '<input type="hidden" name="laborHours" value="0">':serviceField('Produtividade adotada (HH por unidade)','laborHours',service.laborHours,'number','max="10000" required'))+
  (laborOnly?'':serviceField('Materiais e equipamentos adicionais por unidade (R$) — opcional','directCost',service.directCost??0,'number','max="999999999" placeholder="0,00"'))+
  '</div></div>'+
  (service.crewComposition?'<p class="fin-helper">Equipe sugerida: '+e(service.crewComposition)+'. Faixa inicial: '+e(service.hhMin)+' a '+e(service.hhMax)+' HH/'+e(service.unit)+'. O ponto médio é pré-selecionado e pode ser ajustado.</p>':'')+
- '<p class="fin-helper">A mão de obra é calculada automaticamente: custo mensal ÷ dias ÷ horas ÷ profissionais × HH/un. '+(laborOnly?'Esta proposta não inclui fornecimento de materiais, insumos ou locação específica de equipamentos.':'Confira adicionais que ainda não estejam nos custos mensais.')+'</p>'+
+ '<p class="fin-helper">'+(snapshot?.mode==='subcontract'?'Custo da equipe × quantidade; não usa folha própria. ':'A mão de obra é calculada automaticamente: custo mensal ÷ dias ÷ horas ÷ profissionais × HH/un. ')+(laborOnly?'Esta proposta não inclui fornecimento de materiais, insumos ou locação específica de equipamentos.':'Confira adicionais que ainda não estejam nos custos mensais.')+'</p>'+
  '<div id="budget-service-estimate" aria-live="polite">'+budgetServiceEstimate(service,snapshot,pricingMode,laborOnly)+'</div>'+
  '<p id="budget-service-error" class="form-error" role="alert" hidden></p>'+
  '<div class="modal-buttons">'+
@@ -160,6 +164,7 @@ export function budgetServiceDialog(service,editing=false,snapshot=null,pricingM
 }
 export function getBudgetSchedule(data,draft){
  const snap=draft.pricing;
+ if(snap?.mode==='subcontract')return null;
  const cfg=snap?.productiveDays&&snap?.productivePeople&&snap?.hoursPerDay?snap:companyConfig(data.company);
  return schedulePlan(draft.items,draft.commercial?.schedule||{},cfg);
 }
@@ -246,9 +251,9 @@ const preview=(draft)=>{
  m(['Preço final para o cliente',money(p.totalSale)],true)+
  m(['Impostos estimados',money(p.totalTax)])+
  m(['Lucro gerencial',money(p.profit)])+'</div>'+
- '<div class="budget-overview"><div>Modalidade <b>'+(p.pricingMode==='days'?'Por dias de execução':'Por horas-homem')+'</b></div>'+ 
+ '<div class="budget-overview"><div>Modalidade <b>'+(p.pricingMode==='subcontract'?'Empreitada por unidade':p.pricingMode==='days'?'Por dias de execução':'Por horas-homem')+'</b></div>'+ 
  (p.schedule?'<div>Prazo e equipe <b>'+p.schedule.days+' dias · '+p.schedule.crew+' profissionais</b></div>':'')+
- '<div>Horas de mão de obra <b>'+p.totalHours.toLocaleString('pt-BR')+' h</b></div>'+
+ (p.pricingMode==='subcontract'?'':'<div>Horas de mão de obra <b>'+p.totalHours.toLocaleString('pt-BR')+' h</b></div>')+
  '<div>Alíquota aplicada <b>'+e(p.snapshot.taxPct)+'%</b></div>'+
  '<div>Margem desejada <b>'+e(p.snapshot.marginPct)+'%</b></div>'+
  '<div>Base congelada em <b>'+dateBR(p.snapshot.capturedOn)+'</b></div></div>'+
@@ -286,6 +291,7 @@ export function budgetCatalogResults(records,search=''){
 export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
  if(!draft)return budgetsView(data);
  const laborOnly=draft.commercial?.laborOnly===true;
+ const subcontract=draft.pricing?.mode==='subcontract';
  const scopeWarnings=laborOnlyScopeWarnings(draft);
  const invitation=(data.invites||[]).find(i=>i.budgetId===draft.id);
  const locked=!!(data.works||[]).find(w=>w.budgetId===draft.id)||!!invitation;
@@ -305,6 +311,10 @@ export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
  field('Local da obra','location',draft.location,'text','maxlength="240"')+
  field('Validade da proposta','expiresOn',draft.expiresOn||'','date')+
  textarea('Observações','notes',draft.notes)+
+ '<div class="budget-section-heading"><h2>Modalidade de execução</h2></div>'+
+ '<p class="fin-helper">'+(subcontract?'Empreitada por produção — sem folha própria.':'Equipe própria — por HH ou dias.')+'</p>'+
+ (!locked&&draft.items.length===0?'<button type="button" class="outlined-button" data-action="budget-switch-mode">'+(subcontract?'Usar equipe própria':'Usar equipe terceirizada')+'</button>':'')+
+ (subcontract?field('Imposto efetivo estimado (%)','subcontractTax',draft.pricing.taxPct,'number','max="80" required')+field('Margem sobre venda (%)','subcontractMargin',draft.pricing.marginPct,'number','max="80" required'):'')+
  '<div class="budget-section-heading"><h2>Condições comerciais</h2></div>'+ 
  '<p class="fin-helper">São exibidas somente na última página da proposta. Preencha condições reais; campos vazios serão marcados como a definir, sem inventar prazos ou garantias.</p>'+ 
  '<label class="modal-field"><span>Fornecimento previsto</span><select name="laborOnly" data-budget-field="laborOnly">'+
@@ -321,7 +331,7 @@ export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
  field('CNPJ ou identificação da empresa (opcional)','companyDocument',draft.commercial?.companyDocument||'','text','maxlength="40"')+
  '<div class="budget-section-heading"><h2>Serviços</h2><span>'+draft.items.length+' item(ns)</span></div>'+
  (scopeWarnings.length?'<p class="fin-helper budget-audit-note" role="status"><strong>Conferir escopo:</strong> esta é uma proposta somente de mão de obra, mas os serviços '+scopeWarnings.map(x=>'<b>'+e(x)+'</b>').join(', ')+' parecem incluir fornecimento/compra/locação. Revise a descrição ou confirme que os materiais são do contratante antes de imprimir.</p>':'')+
- (laborOnly?'<p class="fin-helper budget-labor-scope"><b>Somente mão de obra:</b> preços calculados com as horas de trabalho e custos da empresa. Materiais e insumos serão fornecidos pelo contratante e não são cobrados aqui.</p>':'')+
+ (laborOnly?'<p class="fin-helper budget-labor-scope"><b>Somente mão de obra:</b> '+(subcontract?'preços calculados por produção terceirizada.':'preços calculados com as horas de trabalho e custos da empresa.')+' Materiais e insumos serão fornecidos pelo contratante e não são cobrados aqui.</p>':'')+
  '<div class="budget-service-picker">'+
   '<label class="budget-catalog-search-label" for="budget-catalog-search">Procurar serviços do catálogo</label>'+
   '<div class="budget-catalog-search-tools">'+
@@ -335,13 +345,13 @@ export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
  '<button class="outlined-button" type="button" data-go="catalog">'+icon('clipboard',18)+' Importar catalogo SIURB/SINAPI</button>'+
  (draft.items.length?'<div class="budget-items">'+draft.items.map((item,index)=>itemRow(item,index,draft.pricing,calculated?.rows[index]||null,laborOnly)).join('')+'</div>':
  '<div class="fin-empty">Inclua ao menos um serviço para salvar o orçamento.</div>')+
- scheduleControls(data,draft)+
+ (subcontract?'<p class="fin-helper">Prazo comercial informado manualmente; cronograma por produção ainda não integrado.</p>':scheduleControls(data,draft))+
  '<div class="budget-section-heading"><h2>Formação do preço</h2></div>'+
- (payrollUnreviewed?'<p class="fin-helper budget-audit-note"><strong>Conferência da folha CLT pendente:</strong> a empresa ainda utiliza percentuais iniciais para FGTS, INSS patronal, RAT e outros encargos. O preço calculado pode mudar após a conferência com a contabilidade. Antes de enviar a proposta, revise em <b>Mais → Encargos CLT da empresa</b>.</p>':'')+
- (summary(data).missing?'<p class="fin-helper">O cálculo inclui os custos já cadastrados. Modelos de despesas ainda sem valor ficam fora da conta até serem preenchidos.</p>':'')+
- (summary(data).assumedQuantities?'<p class="fin-helper">'+summary(data).assumedQuantities+' custo(s) variáveis utilizam 1 unidade/mês porque a quantidade não foi informada. Revise se necessário.</p>':'')+
- '<p class="fin-helper">O custo mensal é dividido pelos dias produtivos, horas por dia e profissionais. Cada serviço recebe seu valor pela produtividade HH/un; imposto e margem são aplicados automaticamente.</p>'+
- '<button type="button" data-action="budget-refresh-pricing" class="budget-refresh">'+icon('chart',18)+' Recalcular com os custos atuais (opcional)</button>'+
+ (!subcontract&&payrollUnreviewed?'<p class="fin-helper budget-audit-note"><strong>Conferência da folha CLT pendente:</strong> a empresa ainda utiliza percentuais iniciais para FGTS, INSS patronal, RAT e outros encargos. O preço calculado pode mudar após a conferência com a contabilidade. Antes de enviar a proposta, revise em <b>Mais → Encargos CLT da empresa</b>.</p>':'')+
+ (!subcontract&&summary(data).missing?'<p class="fin-helper">O cálculo inclui os custos já cadastrados. Modelos de despesas ainda sem valor ficam fora da conta até serem preenchidos.</p>':'')+
+ (!subcontract&&summary(data).assumedQuantities?'<p class="fin-helper">'+summary(data).assumedQuantities+' custo(s) variáveis utilizam 1 unidade/mês porque a quantidade não foi informada. Revise se necessário.</p>':'')+
+ '<p class="fin-helper">'+(subcontract?'Preço por unidade contratada, despesas do item, imposto e margem. Não usa custos da equipe própria.':'O custo mensal é dividido pelos dias produtivos, horas por dia e profissionais. Cada serviço recebe seu valor pela produtividade HH/un; imposto e margem são aplicados automaticamente.')+'</p>'+
+ (!subcontract?'<button type="button" data-action="budget-refresh-pricing" class="budget-refresh">'+icon('chart',18)+' Recalcular com os custos atuais (opcional)</button>':'')+
  '<div id="budget-price-preview" aria-live="polite">'+preview(draft)+'</div>'+
  (err?error(err):'')+
  '<button class="gold-button budget-save-button" type="submit"'+(needsReview(draft)||locked?' disabled':'')+'>'+icon('check',19)+(locked?' Proposta enviada / aprovada':' Salvar rascunho')+'</button></form>'+
@@ -356,14 +366,14 @@ export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
  (invitation.status!=='revoked'?'<button type="button" class="outlined-button" data-action="budget-invite-copy" data-id="'+e(draft.id)+'">'+icon('file',18)+' Copiar link da proposta</button>':'')+
  (invitation.status==='pending'?'<button type="button" class="outlined-button" data-action="budget-invite-revoke" data-id="'+e(draft.id)+'">Revogar link ainda não respondido</button>':'')+
  '<p class="fin-helper">A proposta enviada não pode ser editada. O cliente não precisa de conta para responder.</p>':
- draft.id&&priced&&laborOnly?
+ !subcontract&&draft.id&&priced&&laborOnly?
  '<button type="button" class="gold-button" data-action="budget-invite-create" data-id="'+e(draft.id)+'">'+icon('mail',18)+' Habilitar aceite e recusa no PDF</button>'+
  '<p class="fin-helper">O link exclusivo será incluído no PDF e poderá ser copiado para WhatsApp ou e-mail.</p>':
- '<p class="fin-helper">Salve primeiro um orçamento real somente de mão de obra para gerar um link de resposta.</p>')+
+ '<p class="fin-helper">'+(subcontract?'Aceite online e ordem de serviço por empreitada aguardam integração. Salve e use o PDF para revisão comercial.':'Salve primeiro um orçamento real somente de mão de obra para gerar um link de resposta.')+'</p>')+
  '</section>'+
  '<p class="fin-helper">Para gerar a proposta e o cronograma com a mesma referência, salve primeiro este orçamento e reabra-o. Alterações posteriores exigem novo salvamento.</p>'+
  '<div class="budget-secondary-actions"><button type="button" class="outlined-button" data-action="budget-print"'+(priced?'':' disabled')+'>'+icon('file',18)+' Visualizar / PDF</button>'+
- '<a class="outlined-button" href="/contrato.html?proposta='+encodeURIComponent(proposalReference(draft))+'" target="_blank" rel="noopener">'+icon('file',18)+' Gerar contrato de obra certa</a>'+ 
+ (!subcontract?'<a class="outlined-button" href="/contrato.html?proposta='+encodeURIComponent(proposalReference(draft))+'" target="_blank" rel="noopener">'+icon('file',18)+' Gerar contrato de obra certa</a>':'')+ 
  '<button type="button" class="outlined-button" data-action="budget-export"'+(priced?'':' disabled')+'>'+icon('file',18)+' Exportar CSV</button></div>'+ 
  '<p class="budget-pdf-model-label">'+icon('check',15)+' Proposta Signature · 3 páginas · CIVOLTEN</p>'+
  (draft.id?'<button type="button" class="fin-delete" data-action="budget-delete">'+icon('trash',18)+' Excluir orçamento</button>':'')+
