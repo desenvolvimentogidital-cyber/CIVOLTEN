@@ -8,8 +8,8 @@ android {
         applicationId 'br.com.civolten.teste'
         minSdk 26
         targetSdk 34
-        versionCode 3
-        versionName '0.3-teste'
+        versionCode 4
+        versionName '0.4-teste'
     }
     buildTypes {
         debug { minifyEnabled false }
