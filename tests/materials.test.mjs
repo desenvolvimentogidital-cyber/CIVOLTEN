@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateMaterial,validateSupplier,validateMovement,stockStatus,applyMovement} from '../src/materials.mjs';
+import {validateMaterial,validateSupplier,validateMovement,stockStatus,applyMovement,workMaterialSummary} from '../src/materials.mjs';
 test('valida material e estoque mínimo',()=>{
  assert.deepEqual(validateMaterial({name:' Cabo 2,5 mm ',unit:'m',minStock:'10'}),{id:null,name:'Cabo 2,5 mm',category:'',unit:'m',minStock:10,active:true});
  assert.throws(()=>validateMaterial({name:'',minStock:0}),/nome/);
@@ -33,4 +33,18 @@ test('bloqueia saída maior que saldo e custo inválido',()=>{
 });
 test('alerta estoque mínimo e calcula valor estimado',()=>{
  assert.deepEqual(stockStatus({stock:2,minStock:3,averageCost:4}),{stock:2,min:3,belowMinimum:true,empty:false,inventoryValue:8});
+});
+
+test('consumo por obra desconta devolução e separa modalidades',()=>{
+ const id='00000000-0000-4000-8000-000000000001';
+ const rows=[{materialId:'a',workOrderId:id,workOrderKind:'standard',type:'exit',quantity:-3,unitCost:2.5555},{materialId:'a',workOrderId:id,workOrderKind:'standard',type:'return',quantity:1,unitCost:2.5555},{materialId:'a',workOrderId:id,workOrderKind:'subcontract',type:'exit',quantity:-10,unitCost:20}];
+ const r=workMaterialSummary(rows,id,'standard');assert.equal(r.costCents,511);assert.deepEqual(r.items,[{materialId:'a',quantity:2,costCents:511}]);assert.equal(r.invalidCount,0);
+ assert.equal(workMaterialSummary(rows,id,'subcontract').costCents,20000);
+ assert.equal(workMaterialSummary([{...rows[0],unitCost:null}],id).invalidCount,1);
+});
+test('vínculo permite só saída ou devolução',()=>{
+ const material={id:'m',stock:10,averageCost:5},work={workOrderId:'00000000-0000-4000-8000-000000000001',workOrderKind:'standard'};
+ assert.equal(validateMovement({type:'exit',quantity:2,...work},material).workOrderKind,'standard');
+ assert.throws(()=>validateMovement({type:'purchase',quantity:2,unitCost:5,...work},material),/obra válida/);
+ assert.throws(()=>validateMovement({type:'exit',quantity:1.00001,...work},material),/quatro/);
 });

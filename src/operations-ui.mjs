@@ -4,6 +4,7 @@ import {brl} from './calc.mjs';
 import {localToday} from './finance.mjs';
 import {workProgress,statusLabel,measuredStatus,numberBR,billingReference,canComplete,roleMatch} from './operations.mjs';
 import {fieldSummary} from './field-progress.mjs';
+import {workMaterialsPanel} from './materials-ui.mjs';
 const money=n=>brl(Number(n)||0);
 const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.slice(8)+'/'+v.slice(5,7)+'/'+v.slice(0,4):'—';
 const head=(title,back='works')=>'<div class="page-heading"><button class="small-square" data-go="'+back+'" type="button" aria-label="Voltar">'+
@@ -89,6 +90,7 @@ export function workDetailView(data,id){
  '<div class="field-progress-bar"><span style="width:'+Math.min(100,Math.max(0,physical.percentage))+'%"></span></div>'+
  '<small>Separado dos '+numberBR(progress.percent)+'% aprovados em medições.</small></div>'+
  (w.status==='approved'?'<p class="fin-helper">Após conferir o aceite, inicie a obra para registrar a equipe, horas e medições.</p>':'')+
+ workMaterialsPanel(data,w.id,'standard',w.status==='in_progress')+
  '<div class="fin-section-title"><h2>Serviços contratados</h2></div>'+
  '<div class="work-lines">'+progress.items.map(x=>{
  const roles=(x.roles||[]).map(r=>r.role).join(', ');

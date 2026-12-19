@@ -4,7 +4,7 @@ import {createClient} from '@supabase/supabase-js';
 import {clientsView} from './clients-ui.mjs';
 import {loadIndividualClients,saveIndividualClient,deleteIndividualClient} from './individual-clients.mjs';
 import {validateMaterial,validateSupplier,validateMovement} from './materials.mjs';
-import {materialsView,materialEditorDialog,supplierEditorDialog,movementDialog} from './materials-ui.mjs';
+import {materialsView,materialEditorDialog,supplierEditorDialog,movementDialog,workMaterialPicker} from './materials-ui.mjs';
 import {fetchRemote,fetchOperationsRemote,putRemote,deleteRemote,putPayrollRemote,putCompanyRemote,putCostPresetsRemote,putCatalogBatchRemote,billMeasurementRemote,fetchInvitesRemote,revokeProposalRemote,fetchProposalRepliesRemote,markResponseReadRemote,transitionWorkStatusRemote,createMaterialMovementRemote,fetchInventoryRemote,putMaterialRemote} from './cloud.mjs';
 import {prepareCostPresets} from './cost-presets.mjs';
 import {payrollPreset,validatePayroll} from './payroll.mjs';
@@ -106,7 +106,7 @@ function render(){
  else if(state.view==='subcontracts')html=subcontractView(state.data.company);
  else if(state.view==='contractors')html=contractorsView(state.contractorsOwner===state.user.id?state.contractors:[],state.contractorsLoading,state.contractorsError);
  else if(state.view==='profitability')html=profitabilityView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.cashLinks:[],state.agreementsOwner===state.user.id?state.subOrders:[]);
- else if(state.view==='sub-orders')html=subcontractOrdersView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.agreementsLoading,state.agreementsError,state.data.ledger,state.cashLinks);
+ else if(state.view==='sub-orders')html=subcontractOrdersView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.agreementsLoading,state.agreementsError,state.data.ledger,state.cashLinks,state.data);
  else if(state.view==='agreements')html=agreementsView(state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsOwner===state.user.id?state.subOrders:[]);
  else if(state.view==='budgets')html=budgetsView(state.data);
  else if(state.view==='clients')html=clientsView([...state.nfseClients,...state.individualClients],state.nfseNotice);
@@ -707,19 +707,31 @@ function openSupplierEditor(id=null){
  state.editor={kind:'supplier',id};
  modal.innerHTML=supplierEditorDialog(item);modal.showModal();
 }
-function openMaterialMovement(id){
+function openMaterialMovement(id,work=null){
  if(state.cloudError||!state.user)return delayToast('Sincronize o banco antes de movimentar o estoque.');
  const item=state.data.materials.find(x=>x.id===id);
  if(!item)return delayToast('Material não encontrado.');
- state.editor={kind:'material-movement',id};
- modal.innerHTML=movementDialog(item,state.data.suppliers);modal.showModal();
+ state.editor={kind:'material-movement',id,work,requestId:crypto.randomUUID()};
+ modal.innerHTML=movementDialog(item,state.data.suppliers,work);if(!modal.open)modal.showModal();
+}
+async function openWorkMaterialPicker(id,kind){
+ const owner=state.user?.id;if(!owner||state.cloudError||state.busy)return;
+ const order=kind==='standard'?state.data.works.find(x=>x.id===id&&x.status==='in_progress'):kind==='subcontract'&&state.agreementsOwner===owner&&!state.agreementsLoading&&!state.agreementsError?state.subOrders.find(x=>x.budget_id===id&&x.status==='in_progress'):null;
+ if(!order)return delayToast('Somente obras em execução podem movimentar materiais.');
+ const work={id,kind,label:order.project||order.snapshot?.project||order.snapshot?.title||'Ordem de serviço'};
+ state.busy=true;
+ try{
+  const inventory=await fetchInventoryRemote(auth,owner);if(state.user?.id!==owner)return;
+  state.data={...state.data,...inventory};
+  state.editor={kind:'work-material-picker',work,owner};modal.innerHTML=workMaterialPicker(work,inventory.materials.filter(m=>m.active!==false));modal.showModal();
+ }catch(err){delayToast(String(err.message||err));}finally{state.busy=false;}
 }
 async function saveMaterial(form){
  const button=form.querySelector('[type=submit]'),error=form.querySelector('#material-error');
  try{
   const input=validateMaterial(Object.fromEntries(new FormData(form)));
   const id=state.editor?.id||crypto.randomUUID(),old=state.data.materials.find(x=>x.id===id);
-  const item={...input,...old,id};
+  const item={...old,...input,id};
   if(button)button.disabled=true;
   await putMaterialRemote(auth,state.user.id,item);
   const inventory=await fetchInventoryRemote(auth,state.user.id);
@@ -745,18 +757,22 @@ async function saveSupplier(form){
 }
 async function saveMaterialMovement(form){
  const button=form.querySelector('[type=submit]'),error=form.querySelector('#movement-error');
+ const ed=state.editor,owner=state.user?.id;if(!owner||ed?.kind!=='material-movement'||state.busy)return;
+ state.busy=true;if(button)button.disabled=true;
  try{
   const material=state.data.materials.find(x=>x.id===form.dataset.materialId);
   const input=Object.fromEntries(new FormData(form));
-  const movement=validateMovement(input,material);
-  if(button)button.disabled=true;
-  await createMaterialMovementRemote(auth,state.user.id,movement);
-  const inventory=await fetchInventoryRemote(auth,state.user.id);
+  const movement=validateMovement({...input,workOrderId:ed.work?.id,workOrderKind:ed.work?.kind},material);
+  if(ed.sent&&JSON.stringify(ed.sent)!==JSON.stringify(input))throw Error('Confira o histórico antes de modificar uma solicitação já enviada.');
+  ed.sent=input;
+  await createMaterialMovementRemote(auth,owner,{...movement,requestId:ed.requestId});
+  const inventory=await fetchInventoryRemote(auth,owner);
+  if(state.user?.id!==owner)return;
   state.data={...state.data,...inventory};
   try{safeSave(localStorage,state.user.id,state.data)}catch{}
   closeEditor();render();delayToast('Movimentação registrada. Estoque atualizado.');
  }catch(err){if(error){error.textContent=String(err.message||err);error.hidden=false;}else delayToast(String(err.message||err));}
- finally{if(button)button.disabled=false;}
+ finally{state.busy=false;if(button)button.disabled=false;}
 }
 async function deleteInventoryRecord(kind,id){
  const collection=kind==='materials'?'materials':'suppliers';
@@ -2070,6 +2086,7 @@ mount.addEventListener('click',async event=>{
  else if(action==='material-new'){openMaterialEditor();}
  else if(action==='material-edit'){openMaterialEditor(b.dataset.id);}
  else if(action==='material-movement'){openMaterialMovement(b.dataset.id);}
+ else if(action==='work-material-select'){await openWorkMaterialPicker(b.dataset.id,b.dataset.workKind);}
  else if(action==='material-delete'){await deleteInventoryRecord('materials',b.dataset.id);}
  else if(action==='supplier-new'){openSupplierEditor();}
  else if(action==='supplier-edit'){openSupplierEditor(b.dataset.id);}
@@ -2163,6 +2180,7 @@ mount.addEventListener('submit',event=>{
  event.preventDefault();submitLogin(event.target);
 });
 modal.addEventListener('click',event=>{
+ const workPick=event.target.closest('[data-action="work-material-pick"]');if(workPick&&state.editor?.kind==='work-material-picker'&&state.editor.owner===state.user?.id){openMaterialMovement(workPick.dataset.id,state.editor.work);return;}
  const b=event.target.closest('[data-action]');if(!b)return;
  const action=b.dataset.action;
  if(action==='close-modal')closeEditor();

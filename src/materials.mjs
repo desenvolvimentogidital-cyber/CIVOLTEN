@@ -40,6 +40,10 @@ export function validateMovement(input,material){
  if(quantity===null||quantity<=0)throw Error('Informe uma quantidade maior que zero.');
  if(['purchase','entry'].includes(type)&&(unitCost===null||unitCost<0))throw Error('Informe o custo unitário da entrada.');
  if(unitCost!==null&&unitCost<0)throw Error('O custo unitário não pode ser negativo.');
+ if(input.workOrderId||input.workOrderKind){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.workOrderId||'')||!['standard','subcontract'].includes(input.workOrderKind)||!['exit','return'].includes(type))throw Error('Selecione uma obra válida somente para saída ou devolução.');
+ }
+ if(quantity>9999999999.9999||Math.abs(quantity*10000-Math.round(quantity*10000))>0.0001)throw Error('Quantidade com até quatro casas decimais.');
  const current=number(material.stock)||0;
  const delta=['purchase','entry','return'].includes(type)?quantity:
   ['exit','loss'].includes(type)?-quantity:quantity-current;
@@ -47,7 +51,7 @@ export function validateMovement(input,material){
  if(current+delta<0)throw Error('Estoque insuficiente para esta movimentação.');
  return {materialId:material.id,type,quantity:Math.abs(delta),inputQuantity:quantity,delta,
   unitCost:['purchase','entry'].includes(type)?unitCost:(unitCost??number(material.averageCost)),
-  supplierId:input.supplierId||null,workOrderId:input.workOrderId||null,
+  supplierId:input.supplierId||null,workOrderId:input.workOrderId||null,workOrderKind:input.workOrderKind||null,
   reference:clean(input.reference),notes:clean(input.notes)};
 }
 export function stockStatus(material){
@@ -60,10 +64,26 @@ export function applyMovement(material,movement){
  if(delta===null||current+delta<0)throw Error('Movimentação deixaria o estoque negativo.');
  const nextStock=current+delta;
  let average=number(material.averageCost)||0;
- if(delta>0&&movement.unitCost!==null&&movement.unitCost!==undefined){
+ if(delta>0&&['purchase','entry'].includes(movement.type)&&movement.unitCost!==null&&movement.unitCost!==undefined){
   const incoming=number(movement.unitCost);
   if(incoming===null||incoming<0)throw Error('Custo unitário inválido.');
   average=nextStock===0?0:Math.round(((current*average)+(delta*incoming))*10000/nextStock)/10000;
  }
  return {...material,stock:nextStock,averageCost:average};
+}
+
+export function workMaterialSummary(movements=[],id,kind='standard'){
+ const rows=movements.filter(x=>x.workOrderId===id&&x.workOrderKind===kind);
+ let total=0n,invalidCount=0;
+ const items=new Map();
+ for(const x of rows){
+  const q=Number(x.quantity),c=Number(x.unitCost);
+  if(!Number.isSafeInteger(Math.round(q*10000))||!Number.isSafeInteger(Math.round(c*10000))||x.unitCost==null||c<0||!((x.type==='exit'&&q<0)||(x.type==='return'&&q>0))){invalidCount++;continue;}
+  const quantity=BigInt(Math.round(q*10000)),cost=BigInt(Math.round(c*10000)),value=-quantity*cost;
+  total+=value;
+  const row=items.get(x.materialId)||{materialId:x.materialId,quantity:0n,value:0n};
+  row.quantity-=quantity;row.value+=value;items.set(x.materialId,row);
+ }
+ const cents=v=>{const n=Number(v>=0n?(v+500000n)/1000000n:-((-v+500000n)/1000000n));if(!Number.isSafeInteger(n))throw Error('Custo de material excede limite de cálculo.');return n;};
+ return {rows,invalidCount,costCents:cents(total),items:[...items.values()].map(x=>({materialId:x.materialId,quantity:Number(x.quantity)/10000,costCents:cents(x.value)}))};
 }

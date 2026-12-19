@@ -1,4 +1,4 @@
-import {stockStatus} from './materials.mjs';
+import {stockStatus,workMaterialSummary} from './materials.mjs';
 import {e,icon} from './views.mjs';
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const field=(label,name,value='',type='text',required=false)=>'<label class="modal-field"><span>'+label+'</span><input name="'+name+'" type="'+type+'" value="'+e(value??'')+'" '+(required?'required':'')+(type==='number'?' step="any" min="0" inputmode="decimal"':'')+'></label>';
@@ -29,12 +29,27 @@ export function supplierEditorDialog(item={}){
  field('Nome / razão social','name',item.name,'text',true)+field('CPF ou CNPJ','document',item.document)+field('Telefone','phone',item.phone,'tel')+field('E-mail','email',item.email,'email')+field('Observações','notes',item.notes)+
  '</div><p class="form-error" id="supplier-error" hidden></p><div class="modal-buttons"><button type="button" class="outlined-button" data-action="close-modal">Cancelar</button><button type="submit" class="gold-button">Salvar fornecedor</button></div></form>'+(item.id?'<button class="delete-link" data-action="supplier-delete" data-id="'+e(item.id)+'">Excluir fornecedor</button>':'')+'</div>';
 }
-export function movementDialog(material,suppliers){
+export function movementDialog(material,suppliers,work=null){
  const options=(suppliers||[]).map(s=>'<option value="'+e(s.id)+'">'+e(s.name)+'</option>').join('');
  return '<div class="modal-inner"><div class="modal-heading"><h2>Movimentar estoque</h2><button class="small-square" data-action="close-modal">×</button></div><p class="helper-text"><b>'+e(material.name)+'</b> · Saldo atual: '+Number(material.stock||0).toLocaleString('pt-BR')+' '+e(material.unit)+'</p><form id="material-movement-form" data-material-id="'+e(material.id)+'"><div class="modal-fields">'+
- '<label class="modal-field"><span>Tipo de movimentação</span><select name="type"><option value="purchase">Compra / entrada</option><option value="entry">Entrada avulsa</option><option value="exit">Saída para uso</option><option value="loss">Perda / avaria</option><option value="return">Devolução ao estoque</option><option value="adjustment">Ajuste de inventário (novo saldo)</option></select></label>'+
- field('Quantidade','quantity','','number',true)+field('Custo unitário (R$) — obrigatório na compra','unitCost','','number')+
- '<label class="modal-field"><span>Fornecedor (opcional)</span><select name="supplierId"><option value="">Não informado</option>'+options+'</select></label>'+
+ (work?'<p><b>Obra: '+e(work.label)+'</b></p><label class="modal-field"><span>Tipo de movimentação</span><select name="type"><option value="exit">Saída para a obra</option><option value="return">Devolução da obra</option></select></label>':'<label class="modal-field"><span>Tipo de movimentação</span><select name="type"><option value="purchase">Compra / entrada</option><option value="entry">Entrada avulsa</option><option value="exit">Saída para uso</option><option value="loss">Perda / avaria</option><option value="return">Devolução ao estoque</option><option value="adjustment">Ajuste de inventário (novo saldo)</option></select></label>')+
+ field('Quantidade','quantity','','number',true)+(work?'<p class="helper-text">Custo calculado pelo estoque no banco. A devolução não pode ultrapassar o consumo desta obra.</p>':field('Custo unitário (R$) — obrigatório na compra','unitCost','','number'))+
+ (work?'':'<label class="modal-field"><span>Fornecedor (opcional)</span><select name="supplierId"><option value="">Não informado</option>'+options+'</select></label>')+
  field('Nota / documento de compra','reference')+field('Observações','notes')+
  '</div><p class="helper-text">Compra e entrada aumentam o saldo; saída e perda diminuem; devolução aumenta. Ajuste informa o novo saldo contado. Saídas acima do saldo são bloqueadas.</p><p class="form-error" id="movement-error" hidden></p><div class="modal-buttons"><button type="button" class="outlined-button" data-action="close-modal">Cancelar</button><button type="submit" class="gold-button">Confirmar movimentação</button></div></form></div>';
+}
+
+export function workMaterialsPanel(data,id,kind,active){
+ try{
+  const s=workMaterialSummary(data.materialMovements||[],id,kind),materials=data.materials||[];
+  return '<section class="fin-report-section"><h2>Materiais da obra</h2><p><b>Custo de consumo líquido: '+money(s.costCents/100)+'</b></p>'+
+  (s.invalidCount?'<p class="form-error">Resumo parcial: '+s.invalidCount+' movimento(s) sem custo válido.</p>':'')+
+  (s.items.length?s.items.map(x=>{const m=materials.find(y=>y.id===x.materialId);return '<p>'+e(m?.name||'Material')+' · '+Number(x.quantity).toLocaleString('pt-BR')+' '+e(m?.unit||'')+' · '+money(x.costCents/100)+'</p>';}).join(''):'<p>Nenhum consumo registrado.</p>')+
+  (active?'<button type="button" class="outlined-button" data-action="work-material-select" data-id="'+e(id)+'" data-work-kind="'+e(kind)+'">Registrar saída / devolução</button>':'')+
+  '<p class="fin-helper">Custo de estoque separado do caixa: não gera despesa nem altera o orçamento aprovado. Registre a compra efetivamente paga no Financeiro.</p></section>';
+ }catch(err){return '<p class="form-error">'+e(String(err.message||err))+'</p>';}
+}
+export function workMaterialPicker(work,materials){
+ return '<div class="modal-inner"><div class="modal-heading"><h2>Materiais da obra</h2><button type="button" class="small-square" data-action="close-modal">×</button></div><p>'+e(work.label)+'</p>'+
+ (materials.length?materials.map(m=>'<button type="button" class="outlined-button" data-action="work-material-pick" data-id="'+e(m.id)+'">'+e(m.name)+' · '+Number(m.stock||0).toLocaleString('pt-BR')+' '+e(m.unit)+'</button>').join(''):'<p>Nenhum material ativo. Cadastre primeiro em Materiais e estoque.</p>')+'</div>';
 }

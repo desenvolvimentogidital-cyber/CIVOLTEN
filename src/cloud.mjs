@@ -21,7 +21,7 @@ export const TABLES={
 const normalize=(k,row)=>{
  if(k==='materials')return {id:row.id,name:row.name,category:row.category||'',unit:row.unit,minStock:Number(row.min_stock||0),stock:Number(row.stock||0),averageCost:Number(row.average_cost||0),active:row.active!==false,createdAt:row.created_at};
  if(k==='suppliers')return {id:row.id,name:row.name,document:row.document||'',phone:row.phone||'',email:row.email||'',notes:row.notes||'',createdAt:row.created_at};
- if(k==='materialMovements')return {id:row.id,materialId:row.material_id,supplierId:row.supplier_id||null,type:row.movement_type,quantity:Number(row.quantity),unitCost:row.unit_cost===null?null:Number(row.unit_cost),workOrderId:row.work_order_id||null,reference:row.reference||'',notes:row.notes||'',createdAt:row.created_at};
+ if(k==='materialMovements')return {id:row.id,materialId:row.material_id,supplierId:row.supplier_id||null,type:row.movement_type,quantity:Number(row.quantity),unitCost:row.unit_cost===null?null:Number(row.unit_cost),workOrderId:row.work_order_id||null,workOrderKind:row.work_order_kind||null,reference:row.reference||'',notes:row.notes||'',createdAt:row.created_at};
  if(k==='fieldProgress')return {id:row.id,workOrderId:row.work_order_id,itemId:row.item_id,
   status:row.status,executedQuantity:Number(row.executed_quantity),
   employeeId:row.employee_id||null,observedOn:row.observed_on,
@@ -213,7 +213,8 @@ export async function createMaterialMovementRemote(client,userId,movement){
  checkId(userId);
  const session=await client.auth.getUser();
  if(session.error||session.data?.user?.id!==userId)throw Error('Sessão inválida para movimentar o estoque.');
- const {data,error}=await client.rpc('cv_material_movement_create_v1',{
+ const {data,error}=await client.rpc(movement.workOrderId?'cv_material_work_create_v2':'cv_material_movement_create_v1',{
+  ...(movement.workOrderId?{p_request_id:movement.requestId,p_work_order_kind:movement.workOrderKind}:{}),
   p_material_id:movement.materialId,p_type:movement.type,p_quantity:movement.inputQuantity??movement.quantity,
   p_unit_cost:movement.unitCost,p_supplier_id:movement.supplierId,
   p_work_order_id:movement.workOrderId,p_reference:movement.reference,p_notes:movement.notes
