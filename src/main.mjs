@@ -21,6 +21,8 @@ import {agreementsView,agreementDialog,agreementPreview} from './agreements-ui.m
 import {fetchProduction,productionInput,registerProduction,decideProduction} from './production.mjs';
 import {productionDialog,productionDecisionDialog} from './production-ui.mjs';
 import {profitabilityView,cashLinkDialog} from './profitability-ui.mjs';
+import {fetchOrders,registerOrder,transitionOrder,orderInput} from './subcontract-orders.mjs';
+import {subcontractOrdersView,orderDialog} from './subcontract-orders-ui.mjs';
 import {fetchCashLinks,linkCash,unlinkCash,availableCashEntries} from './project-cash.mjs';
 import {fetchBudgetsRemote} from './cloud.mjs';
 import {validateEntry,reportCsv,localToday,currentMonth} from './finance.mjs';
@@ -71,7 +73,7 @@ const state={
  cloudError:null,budgetDraft:null,budgetError:'',workId:null,replyId:null,replyFilter:'all',replySearch:'',siteLeads:[],siteLeadsInitialized:false,siteLeadsLoading:false,siteLeadsError:'',pushState:'inactive',pushBusy:false,fieldFilter:'all',fieldSearch:'',catalogCategory:'all',catalogBack:'budgets',catalogImport:null,catalogSearch:'',budgetCatalogSearch:'',
  authBusy:false,authError:'',busy:false,editor:null,toastTimer:null,
  individualClients:[],nfseDraft:null,nfseStep:1,nfseId:null,nfseDrafts:[],nfseClients:[],nfseLoaded:false,nfseLoading:false,nfseSaving:false,nfseLookup:false,nfseNotice:'',
- checkedSession:false,contractorsOwner:null,contractors:[],contractorsLoading:false,contractorsError:'',contractorsRequest:0,agreementsOwner:null,agreements:[],agreementTeams:[],agreementsLoading:false,agreementsError:'',agreementsRequest:0,production:[],profitBudgets:[],cashLinks:[]
+ checkedSession:false,contractorsOwner:null,contractors:[],contractorsLoading:false,contractorsError:'',contractorsRequest:0,agreementsOwner:null,agreements:[],agreementTeams:[],agreementsLoading:false,agreementsError:'',agreementsRequest:0,production:[],profitBudgets:[],cashLinks:[],subOrders:[]
 };
 const delayToast=(text)=>{
  toastNode.textContent=text;toastNode.hidden=false;
@@ -100,7 +102,8 @@ function render(){
  else if(state.view==='subcontracts')html=subcontractView(state.data.company);
  else if(state.view==='contractors')html=contractorsView(state.contractorsOwner===state.user.id?state.contractors:[],state.contractorsLoading,state.contractorsError);
  else if(state.view==='profitability')html=profitabilityView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.cashLinks:[]);
- else if(state.view==='agreements')html=agreementsView(state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.production:[],state.data.ledger);
+ else if(state.view==='sub-orders')html=subcontractOrdersView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.agreementsLoading,state.agreementsError);
+ else if(state.view==='agreements')html=agreementsView(state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsOwner===state.user.id?state.subOrders:[]);
  else if(state.view==='budgets')html=budgetsView(state.data);
  else if(state.view==='clients')html=clientsView([...state.nfseClients,...state.individualClients],state.nfseNotice);
  else if(state.view==='nfse')html=nfseView(state.nfseDraft||nfseNewDraft(state.data.company),state.nfseStep,(state.data.budgets||[]).filter(b=>b.demo===false),{drafts:state.nfseDrafts,clients:state.nfseClients,loaded:state.nfseLoaded,notice:state.nfseNotice});
@@ -229,7 +232,7 @@ async function signOut(){
  state.busy=true;delayToast('Saindo da sua conta...');
  try{
   const r=await auth.auth.signOut();if(r?.error)throw Error(r.error.message||'Falha ao sair');
-  state.user=null;state.data=fresh();state.contractorsOwner=null;state.contractors=[];state.contractorsRequest++;state.agreementsOwner=null;state.cashLinks=[];state.profitBudgets=[];state.production=[];state.agreements=[];state.agreementTeams=[];state.agreementsRequest++;state.agreementsLoading=false;state.agreementsError='';state.contractorsLoading=false;state.contractorsError='';state.cloudError=null;state.budgetDraft=null;state.budgetError='';state.view=deepLinkSite?'site-leads':'home';state.authMode='login';
+  state.user=null;state.data=fresh();state.contractorsOwner=null;state.contractors=[];state.contractorsRequest++;state.agreementsOwner=null;state.subOrders=[];state.cashLinks=[];state.profitBudgets=[];state.production=[];state.agreements=[];state.agreementTeams=[];state.agreementsRequest++;state.agreementsLoading=false;state.agreementsError='';state.contractorsLoading=false;state.contractorsError='';state.cloudError=null;state.budgetDraft=null;state.budgetError='';state.view=deepLinkSite?'site-leads':'home';state.authMode='login';
   state.authError='';state.siteLeads=[];state.siteLeadsInitialized=false;state.pushState='inactive';
   state.individualClients=[];state.nfseDraft=null;state.nfseId=null;state.nfseStep=1;state.nfseDrafts=[];state.nfseClients=[];state.nfseLoaded=false;state.nfseNotice='';updateDeviceBadge(0);render();delayToast('Sessão encerrada. Seus dados locais foram preservados.');
  }catch(err){delayToast(err.message||'Não foi possível sair.');}
@@ -237,7 +240,7 @@ async function signOut(){
 }
 function go(view){
  if(view==='soon'){delayToast('Este recurso será construído na próxima etapa.');return;}
- if(!['home','costs','team','more','finance','reports','company','appearance','subcontracts','contractors','agreements','profitability','budgets','budget-edit','catalog','works','work-detail','field-progress','inbox','inbox-detail','site-leads','nfse','materials','clients'].includes(view))return;
+ if(!['home','costs','team','more','finance','reports','company','appearance','subcontracts','contractors','agreements','profitability','sub-orders','budgets','budget-edit','catalog','works','work-detail','field-progress','inbox','inbox-detail','site-leads','nfse','materials','clients'].includes(view))return;
  if(['clients','budget-edit'].includes(view)){void refreshNfseRecords(true);}
  if(view==='nfse'&&!state.nfseDraft){
   state.nfseDraft=nfseNewDraft(state.data.company);state.nfseStep=1;
@@ -253,7 +256,7 @@ function go(view){
  if(view==='inbox')state.replyId=null;
  state.view=view;render();
  if(view==='contractors')void refreshContractors();
- if(['agreements','profitability'].includes(view))void refreshAgreements();
+ if(['agreements','profitability','sub-orders'].includes(view))void refreshAgreements();
  if(view==='site-leads')void refreshSiteLeads();
  if(view==='nfse'&&!state.nfseLoaded)void refreshNfseRecords();
  if(window.scrollY)window.scrollTo({top:0,behavior:'instant'});
@@ -262,12 +265,12 @@ function go(view){
 async function refreshAgreements(){
  const owner=state.user?.id;if(!owner||!auth)return;
  const token=++state.agreementsRequest;
- if(state.agreementsOwner!==owner){state.cashLinks=[];state.profitBudgets=[];state.production=[];state.agreements=[];state.agreementTeams=[];state.agreementsOwner=owner;}
- state.agreementsLoading=true;state.agreementsError='';if(['agreements','profitability'].includes(state.view))render();
- try{const [rows,teams,production,ops,budgets,links]=await Promise.all([fetchAgreements(auth,owner),fetchContractors(auth,owner),fetchProduction(auth,owner),fetchOperationsRemote(auth,owner,state.data),fetchBudgetsRemote(auth,owner),fetchCashLinks(auth,owner)]);
-  if(state.user?.id===owner&&token===state.agreementsRequest){state.agreements=rows;state.agreementTeams=teams;state.production=production;state.profitBudgets=budgets;state.cashLinks=links;state.data={...state.data,ledger:ops.ledger,budgets};}}
+ if(state.agreementsOwner!==owner){state.subOrders=[];state.cashLinks=[];state.profitBudgets=[];state.production=[];state.agreements=[];state.agreementTeams=[];state.agreementsOwner=owner;}
+ state.agreementsLoading=true;state.agreementsError='';if(['agreements','profitability','sub-orders'].includes(state.view))render();
+ try{const [rows,teams,production,ops,budgets,links,orders]=await Promise.all([fetchAgreements(auth,owner),fetchContractors(auth,owner),fetchProduction(auth,owner),fetchOperationsRemote(auth,owner,state.data),fetchBudgetsRemote(auth,owner),fetchCashLinks(auth,owner),fetchOrders(auth,owner)]);
+  if(state.user?.id===owner&&token===state.agreementsRequest){state.agreements=rows;state.agreementTeams=teams;state.production=production;state.profitBudgets=budgets;state.cashLinks=links;state.subOrders=orders;state.data={...state.data,ledger:ops.ledger,budgets};}}
  catch(err){if(state.user?.id===owner&&token===state.agreementsRequest)state.agreementsError=String(err.message||err);}
- finally{if(state.user?.id===owner&&token===state.agreementsRequest){state.agreementsLoading=false;if(['agreements','profitability'].includes(state.view))render();}}
+ finally{if(state.user?.id===owner&&token===state.agreementsRequest){state.agreementsLoading=false;if(['agreements','profitability','sub-orders'].includes(state.view))render();}}
 }
 function openCashLink(id){
  const owner=state.user?.id;
@@ -299,6 +302,29 @@ async function removeCashLink(id){
  try{await unlinkCash(auth,owner,id);if(state.user?.id===owner){await refreshAgreements();delayToast('Vínculo removido; lançamento preservado.');}}
  catch(err){delayToast(String(err.message||err));}finally{state.busy=false;}
 }
+function openSubOrder(id){
+ const owner=state.user?.id;if(!owner||state.agreementsOwner!==owner||state.agreementsLoading||state.agreementsError||state.busy)return;
+ const b=state.profitBudgets.find(x=>x.id===id&&x.demo===false&&x.pricing?.mode==='subcontract');
+ if(!b||state.subOrders.some(x=>x.budget_id===id))return;
+ state.editor={kind:'sub-order',owner,budget:b};modal.innerHTML=orderDialog(b);modal.showModal();
+}
+async function saveSubOrder(form){
+ const ed=state.editor,owner=state.user?.id;if(ed?.kind!=='sub-order'||ed.owner!==owner||state.busy)return;
+ const button=form.querySelector('[type=submit]'),error=form.querySelector('#order-error');
+ state.busy=true;if(button)button.disabled=true;
+ try{await registerOrder(auth,owner,orderInput(ed.budget,Object.fromEntries(new FormData(form))));
+  if(state.user?.id!==owner)return;if(state.editor===ed)closeEditor();await refreshAgreements();delayToast('Aceite registrado e ordem de serviço emitida.');
+ }catch(err){if(state.user?.id===owner&&error){error.textContent=String(err.message||err);error.hidden=false;}}
+ finally{state.busy=false;if(button)button.disabled=false;}
+}
+async function changeSubOrder(id,next){
+ const owner=state.user?.id;if(!owner||state.agreementsOwner!==owner||state.agreementsLoading||state.agreementsError||state.busy)return;
+ const row=state.subOrders.find(x=>x.budget_id===id);if(!row)return;
+ if(!confirm(next==='in_progress'?'Confirmar início real da obra?':'Confirmar conclusão física de todos os serviços? Isso não confirma recebimento nem quita pagamentos.'))return;
+ state.busy=true;
+ try{await transitionOrder(auth,owner,id,row.status,next);if(state.user?.id===owner){await refreshAgreements();delayToast('Situação da ordem atualizada.');}}
+ catch(err){delayToast(String(err.message||err));}finally{state.busy=false;}
+}
 function openProduction(id,decision=null){
  const owner=state.user?.id;
  if(!owner||state.agreementsOwner!==owner||state.agreementsLoading||state.agreementsError||state.busy)return;
@@ -327,7 +353,8 @@ async function saveProductionForm(form){
 }
 function openAgreement(){
  if(!state.user||state.agreementsOwner!==state.user.id||state.agreementsLoading||state.agreementsError||state.busy)return;
- const items=eligibleItems(state.data.budgets,state.agreements);
+ const authorized=new Set(state.subOrders.filter(x=>x.status==='issued'||x.status==='in_progress').map(x=>x.budget_id));
+ const items=eligibleItems(state.data.budgets.filter(x=>authorized.has(x.id)),state.agreements);
  const teams=state.agreementTeams.filter(x=>x.active);
  if(!items.length){delayToast('Salve um orçamento de empreitada com saldo de quantidade.');return;}
  if(!teams.length){delayToast('Cadastre uma equipe terceirizada ativa.');return;}
@@ -1910,6 +1937,9 @@ mount.addEventListener('click',async event=>{
  if(action==='agreement-new'){openAgreement();return;}
  if(action==='cash-link'){openCashLink(b.dataset.id);return;}
  if(action==='cash-unlink'){void removeCashLink(b.dataset.id);return;}
+ if(action==='sub-order-new'){openSubOrder(b.dataset.id);return;}
+ if(action==='sub-order-start'){void changeSubOrder(b.dataset.id,'in_progress');return;}
+ if(action==='sub-order-finish'){void changeSubOrder(b.dataset.id,'completed');return;}
  if(action==='agreement-refresh'){void refreshAgreements();return;}
  if(action==='contractor-new'){openContractor();return;}
  if(action==='contractor-edit'){openContractor(b.dataset.id);return;}
@@ -2101,6 +2131,7 @@ modal.addEventListener('input',event=>{
 modal.addEventListener('input',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);});
 modal.addEventListener('change',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);});
 modal.addEventListener('submit',event=>{
+ if(event.target.id==='sub-order-form'){event.preventDefault();void saveSubOrder(event.target);return;}
  if(event.target.id==='cash-link-form'){event.preventDefault();void saveCashLink(event.target);return;}
  if(event.target.id==='production-form'){event.preventDefault();void saveProductionForm(event.target);return;}
  if(event.target.id==='agreement-form'){event.preventDefault();void saveAgreementForm(event.target);return;}

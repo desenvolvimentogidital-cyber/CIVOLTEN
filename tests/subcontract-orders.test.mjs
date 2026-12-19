@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {orderInput,orderProgress,transitionOrder} from '../src/subcontract-orders.mjs';
+import {subcontractOrdersView} from '../src/subcontract-orders-ui.mjs';
+const id='00000000-0000-4000-8000-000000000001';
+const b={id,customer:'Cliente',title:'Obra',demo:false,pricing:{mode:'subcontract',taxPct:6,marginPct:30,companyName:'CIVOLTEN',capturedOn:'2026-12-19'},commercial:{laborOnly:true},items:[{id:'a',description:'Drywall',source:'manual',unit:'m²',quantity:473,laborHours:0,directCost:0,contractorRate:40,contractorExtra:0}]};
+test('exige aceite real declarado e referência',()=>{const raw={acceptedDate:'2026-01-01',startDate:'2026-01-02',endDate:'2026-02-01',reference:'Contrato assinado',confirmed:'on'};assert.equal(orderInput(b,raw).budget_id,id);assert.throws(()=>orderInput(b,{...raw,confirmed:''}));assert.throws(()=>orderInput(b,{...raw,reference:''}));});
+test('conclusão física exige distribuição e aprovação integral',()=>{const c={id:'c',budget_id:id,item_id:'a',quantity:473};assert.equal(orderProgress(b,[c],[]).complete,false);assert.equal(orderProgress(b,[c],[{contract_id:'c',quantity:473,status:'approved'}]).complete,true);assert.equal(orderProgress(b,[c],[{contract_id:'c',quantity:473,status:'approved'},{contract_id:'c',quantity:1,status:'draft'}]).complete,false);});
+test('não permite pular etapas',async()=>{const client={auth:{getUser:async()=>({data:{user:{id}}})}};await assert.rejects(()=>transitionOrder(client,id,id,'issued','completed'),/Transição/);});
+test('tela separa ordem e quitação e escapa HTML',()=>{const h=subcontractOrdersView([{...b,title:'<script>'}],[],[],[]);assert.doesNotMatch(h,/<script>/);assert.match(h,/Registrar aceite e emitir OS/);});

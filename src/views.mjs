@@ -230,6 +230,7 @@ export function moreView(user,data,siteUnread=0,pushState='inactive',pushBusy=fa
   '<button data-go="subcontracts" class="settings-row">'+icon('users',21)+' Empreitadas por produção '+icon('chevron',17)+'</button>'+ 
   '<button data-go="contractors" class="settings-row">'+icon('users',21)+' Equipes terceirizadas '+icon('chevron',17)+'</button>'+ 
   '<button data-go="agreements" class="settings-row">'+icon('file',21)+' Contratos de subempreitada '+icon('chevron',17)+'</button>'+ 
+  '<button data-go="sub-orders" class="settings-row">'+icon('file',21)+' Ordens de serviço terceirizadas '+icon('chevron',17)+'</button>'+ 
   '<button data-go="profitability" class="settings-row">'+icon('chart',21)+' Rentabilidade por obra '+icon('chevron',17)+'</button>'+ 
  '<button data-go="company" class="settings-row">'+icon('building',21)+' Empresa e precificação '+icon('chevron',17)+'</button>'+
  '<button data-go="appearance" class="settings-row">'+icon('chart',21)+' Cores do aplicativo '+icon('chevron',17)+'</button>'+
