@@ -1,0 +1,2 @@
+# Fase 8 — produção e contas a pagar
+Registro de quantidade e evidência, aprovação/rejeição, saldo reservado, valor acumulado calculado no banco pelo preço congelado, arredondamento acumulado e conta a pagar atômica por medição aprovada. Pagamento integral registrado no Financeiro após efetiva transferência; não envia dinheiro. Valores e referência protegidos; não há estorno, parcelas ou cancelamento de contratos neste ciclo. Homologação física pendente. Não confundir despesas da equipe com receita comercial; medição do cliente e rentabilidade ficam em etapa posterior.

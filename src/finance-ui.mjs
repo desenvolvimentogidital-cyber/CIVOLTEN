@@ -23,7 +23,8 @@ const entryList=(items,today=localToday())=>{
  return '<div class="fin-entry-list">'+items.map(item=>{
   const paid=!!item.paidDate;
   const late=!paid&&item.dueDate<today;
-  return '<div class="fin-entry"><button class="fin-entry-main" type="button" data-action="edit" data-kind="ledger" data-id="'+e(item.id)+'">'+
+  const sub=String(item.reference||'').startsWith('SUBMED:');
+  return '<div class="fin-entry"><button class="fin-entry-main" type="button" '+(sub?'data-go="agreements"':'data-action="edit" data-kind="ledger" data-id="'+e(item.id)+'"')+'>'+
    '<span class="fin-entry-icon">'+icon(item.kind==='income'?'arrowup':'coins',20)+'</span>'+
    '<span class="fin-entry-text"><b>'+e(item.title)+'</b><small>'+
    e(item.party||item.project||item.category||(item.kind==='income'?'Receita':'Despesa'))+'</small>'+
@@ -31,7 +32,7 @@ const entryList=(items,today=localToday())=>{
    '<span class="fin-entry-right"><strong>'+money(amountCents(item))+'</strong><small class="'+(paid?'is-paid':late?'is-late':'')+'">'+statusText(item,today)+'</small></span></button>'+
    (!paid?'<button class="fin-pay-button" type="button" data-action="mark-paid" data-id="'+e(item.id)+'" aria-label="'+
      (item.kind==='income'?'Registrar recebimento':'Registrar pagamento')+'">'+icon('check',15)+
-    (item.kind==='income'?' Receber':' Pagar')+'</button>':'')+
+    (item.kind==='income'?' Receber':sub?' Registrar pagamento':' Pagar')+'</button>':'')+
    '</div>';
  }).join('')+'</div>';
 };
