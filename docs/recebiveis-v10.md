@@ -1,0 +1,2 @@
+# Recebíveis da obra 0.10
+Geração manual explícita de uma conta a receber integral por ordem aceita, com vencimento acordado e confirmação de inexistência de cobrança anterior. Banco recalcula preço do snapshot, protege referência e valor, bloqueia duplicata e vínculos manuais de receita conflitantes. Baixa integral após recebimento real. Não é emissão fiscal, transferência ou cobrança enviada ao cliente. Não detecta receitas manuais não vinculadas; confirmação e conciliação obrigatórias. Parcelas, estornos, aceite eletrônico e homologação física pendentes.

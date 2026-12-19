@@ -23,6 +23,7 @@ import {productionDialog,productionDecisionDialog} from './production-ui.mjs';
 import {profitabilityView,cashLinkDialog} from './profitability-ui.mjs';
 import {fetchOrders,registerOrder,transitionOrder,orderInput} from './subcontract-orders.mjs';
 import {cancelRecord,cancellationDialog} from './subcontract-cancellation.mjs';
+import {receivableInput,registerReceivable,receivableDialog} from './subcontract-receivable.mjs';
 import {subcontractOrdersView,orderDialog} from './subcontract-orders-ui.mjs';
 import {fetchCashLinks,linkCash,unlinkCash,availableCashEntries} from './project-cash.mjs';
 import {fetchBudgetsRemote} from './cloud.mjs';
@@ -103,7 +104,7 @@ function render(){
  else if(state.view==='subcontracts')html=subcontractView(state.data.company);
  else if(state.view==='contractors')html=contractorsView(state.contractorsOwner===state.user.id?state.contractors:[],state.contractorsLoading,state.contractorsError);
  else if(state.view==='profitability')html=profitabilityView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.cashLinks:[],state.agreementsOwner===state.user.id?state.subOrders:[]);
- else if(state.view==='sub-orders')html=subcontractOrdersView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.agreementsLoading,state.agreementsError);
+ else if(state.view==='sub-orders')html=subcontractOrdersView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.agreementsLoading,state.agreementsError,state.data.ledger,state.cashLinks);
  else if(state.view==='agreements')html=agreementsView(state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsOwner===state.user.id?state.subOrders:[]);
  else if(state.view==='budgets')html=budgetsView(state.data);
  else if(state.view==='clients')html=clientsView([...state.nfseClients,...state.individualClients],state.nfseNotice);
@@ -302,6 +303,19 @@ async function removeCashLink(id){
  state.busy=true;
  try{await unlinkCash(auth,owner,id);if(state.user?.id===owner){await refreshAgreements();delayToast('Vínculo removido; lançamento preservado.');}}
  catch(err){delayToast(String(err.message||err));}finally{state.busy=false;}
+}
+function openReceivable(id){
+ const owner=state.user?.id;if(!owner||state.agreementsOwner!==owner||state.agreementsLoading||state.agreementsError||state.busy)return;
+ const b=state.profitBudgets.find(x=>x.id===id),o=state.subOrders.find(x=>x.budget_id===id&&x.status!=='cancelled');if(!b||!o)return;
+ state.editor={kind:'sub-receivable',owner,budget:b,order:o};modal.innerHTML=receivableDialog(b);modal.showModal();
+}
+async function saveReceivable(form){
+ const ed=state.editor,owner=state.user?.id;if(ed?.kind!=='sub-receivable'||ed.owner!==owner||state.busy)return;
+ const button=form.querySelector('[type=submit]'),error=form.querySelector('#receivable-error');state.busy=true;if(button)button.disabled=true;
+ try{const row=receivableInput(ed.budget,ed.order,Object.fromEntries(new FormData(form)));await registerReceivable(auth,owner,row);
+ if(state.user?.id!==owner)return;if(state.editor===ed)closeEditor();await refreshAgreements();delayToast('Conta a receber registrada, sem movimentação bancária.');}
+ catch(err){if(state.user?.id===owner&&error){error.textContent=String(err.message||err);error.hidden=false;}}
+ finally{state.busy=false;if(button)button.disabled=false;}
 }
 function openSubOrder(id){
  const owner=state.user?.id;if(!owner||state.agreementsOwner!==owner||state.agreementsLoading||state.agreementsError||state.busy)return;
@@ -797,7 +811,7 @@ async function markPaid(id){
  state.busy=true;
  try{
   const next={...item,paidDate:localToday()};
-  if(String(item.reference||'').startsWith('SUBMED:')){
+  if(/^(SUBMED:|SUBREC:)/.test(String(item.reference||''))){
    const {data,error}=await auth.from('cv_financial_entries_v1').update({paid_date:next.paidDate}).eq('id',item.id).eq('user_id',state.user.id).select('id').single();
    if(error||data?.id!==item.id)throw Error(error?.message||'Banco não confirmou pagamento.');
   }else await putRemote(auth,state.user.id,'ledger',next);
@@ -1953,6 +1967,7 @@ mount.addEventListener('click',async event=>{
  if(action==='agreement-new'){openAgreement();return;}
  if(action==='cash-link'){openCashLink(b.dataset.id);return;}
  if(action==='cash-unlink'){void removeCashLink(b.dataset.id);return;}
+ if(action==='sub-receivable-new'){openReceivable(b.dataset.id);return;}
  if(action==='sub-order-new'){openSubOrder(b.dataset.id);return;}
  if(action==='sub-order-start'){void changeSubOrder(b.dataset.id,'in_progress');return;}
  if(action==='sub-order-finish'){void changeSubOrder(b.dataset.id,'completed');return;}
@@ -2149,6 +2164,7 @@ modal.addEventListener('input',event=>{
 modal.addEventListener('input',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);});
 modal.addEventListener('change',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);});
 modal.addEventListener('submit',event=>{
+ if(event.target.id==='sub-receivable-form'){event.preventDefault();void saveReceivable(event.target);return;}
  if(event.target.id==='sub-order-form'){event.preventDefault();void saveSubOrder(event.target);return;}
  if(event.target.id==='sub-cancel-form'){event.preventDefault();void saveCancellation(event.target);return;}
  if(event.target.id==='cash-link-form'){event.preventDefault();void saveCashLink(event.target);return;}

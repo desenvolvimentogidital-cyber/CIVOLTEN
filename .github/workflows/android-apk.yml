@@ -54,10 +54,10 @@ jobs:
           gradle -p android --no-daemon -PparallelInstall assembleDebug
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='br.com.civolten.teste.v09'"
+          "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='br.com.civolten.teste.v10'"
           mkdir -p apk-paralelo
-          cp "$APK" apk-paralelo/CIVOLTEN-0.9-paralelo.apk
-          sha256sum apk-paralelo/CIVOLTEN-0.9-paralelo.apk > apk-paralelo/SHA256.txt
+          cp "$APK" apk-paralelo/CIVOLTEN-0.10-paralelo.apk
+          sha256sum apk-paralelo/CIVOLTEN-0.10-paralelo.apk > apk-paralelo/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: CIVOLTEN-APK-paralelo

@@ -1,10 +1,10 @@
 const table='cv_project_cash_links_v1';
 const uuid=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));
-const manual=x=>x&&['income','expense'].includes(x.kind)&&! /^(SUBMED:|MED:)/.test(String(x.reference||''));
+const manual=x=>x&&['income','expense'].includes(x.kind)&&! /^(SUBMED:|MED:|SUBREC:)/.test(String(x.reference||''));
 export function availableCashEntries(ledger=[],links=[]){const used=new Set(links.map(x=>x.ledger_id));return ledger.filter(x=>manual(x)&&!used.has(x.id));}
 export function projectCashSummary(id,links=[],ledger=[],teamPaid=0){
  const ids=new Set(links.filter(x=>x.budget_id===id).map(x=>x.ledger_id));
- const entries=ledger.filter(x=>ids.has(x.id)&&manual(x));
+ const entries=ledger.filter(x=>(ids.has(x.id)&&manual(x))||(x.kind==='income'&&x.reference==='SUBREC:'+id));
  const sum=(kind,paid)=>entries.filter(x=>x.kind===kind&&!!x.paidDate===paid).reduce((s,x)=>s+Math.round(Number(x.amount)*100),0);
  const receivable=sum('income',false),received=sum('income',true),otherDue=sum('expense',false),otherPaid=sum('expense',true);
  return {entries,receivable,received,otherDue,otherPaid,teamPaid,cashBalance:received-otherPaid-teamPaid};
