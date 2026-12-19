@@ -105,7 +105,7 @@ function render(){
  else if(state.view==='appearance')html=appearanceView(state.data.company);
  else if(state.view==='subcontracts')html=subcontractView(state.data.company);
  else if(state.view==='contractors')html=contractorsView(state.contractorsOwner===state.user.id?state.contractors:[],state.contractorsLoading,state.contractorsError);
- else if(state.view==='profitability')html=profitabilityView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.cashLinks:[],state.agreementsOwner===state.user.id?state.subOrders:[]);
+ else if(state.view==='profitability')html=profitabilityView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.cashLinks:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.data);
  else if(state.view==='sub-orders')html=subcontractOrdersView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.agreementsLoading,state.agreementsError,state.data.ledger,state.cashLinks,state.data);
  else if(state.view==='agreements')html=agreementsView(state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsOwner===state.user.id?state.subOrders:[]);
  else if(state.view==='budgets')html=budgetsView(state.data);
@@ -271,8 +271,8 @@ async function refreshAgreements(){
  const token=++state.agreementsRequest;
  if(state.agreementsOwner!==owner){state.subOrders=[];state.cashLinks=[];state.profitBudgets=[];state.production=[];state.agreements=[];state.agreementTeams=[];state.agreementsOwner=owner;}
  state.agreementsLoading=true;state.agreementsError='';if(['agreements','profitability','sub-orders'].includes(state.view))render();
- try{const [rows,teams,production,ops,budgets,links,orders]=await Promise.all([fetchAgreements(auth,owner),fetchContractors(auth,owner),fetchProduction(auth,owner),fetchOperationsRemote(auth,owner,state.data),fetchBudgetsRemote(auth,owner),fetchCashLinks(auth,owner),fetchOrders(auth,owner)]);
-  if(state.user?.id===owner&&token===state.agreementsRequest){state.agreements=rows;state.agreementTeams=teams;state.production=production;state.profitBudgets=budgets;state.cashLinks=links;state.subOrders=orders;state.data={...state.data,ledger:ops.ledger,budgets};}}
+ try{const [rows,teams,production,ops,budgets,links,orders,inventory]=await Promise.all([fetchAgreements(auth,owner),fetchContractors(auth,owner),fetchProduction(auth,owner),fetchOperationsRemote(auth,owner,state.data),fetchBudgetsRemote(auth,owner),fetchCashLinks(auth,owner),fetchOrders(auth,owner),fetchInventoryRemote(auth,owner)]);
+  if(state.user?.id===owner&&token===state.agreementsRequest){state.agreements=rows;state.agreementTeams=teams;state.production=production;state.profitBudgets=budgets;state.cashLinks=links;state.subOrders=orders;state.data={...state.data,...inventory,ledger:ops.ledger,budgets};}}
  catch(err){if(state.user?.id===owner&&token===state.agreementsRequest)state.agreementsError=String(err.message||err);}
  finally{if(state.user?.id===owner&&token===state.agreementsRequest){state.agreementsLoading=false;if(['agreements','profitability','sub-orders'].includes(state.view))render();}}
 }
@@ -1528,8 +1528,11 @@ async function saveFieldEdit(form){
  }finally{state.busy=false;if(button?.isConnected)button.disabled=false;}
 }
 async function refreshWorkData(){
- state.data=await fetchOperationsRemote(auth,state.user.id,state.data);
- try{safeSave(localStorage,state.user.id,state.data)}catch{}
+ const owner=state.user?.id;if(!owner)return;
+ const [ops,inventory]=await Promise.all([fetchOperationsRemote(auth,owner,state.data),fetchInventoryRemote(auth,owner)]);
+ if(state.user?.id!==owner)return;
+ state.data={...state.data,works:ops.works,workLogs:ops.workLogs,measurements:ops.measurements,fieldProgress:ops.fieldProgress,ledger:ops.ledger,invites:ops.invites,reads:ops.reads,...inventory};
+ try{safeSave(localStorage,owner,state.data)}catch{}
  render();
 }
 async function saveWorkForm(form){

@@ -19,3 +19,11 @@ test('sinaliza dados inválidos e não mistura unidades',()=>{
 test('interface distingue previsão de caixa e escapa HTML',()=>{
  const h=profitabilityView([{...budget,title:'<script>'}],[c],[],[]);assert.doesNotMatch(h,/<script>/);assert.match(h,/Não é lucro realizado/);
 });
+
+test('rentabilidade exibe consumo de estoque separado do caixa e da projeção',()=>{
+ const inventory={materials:[{id:'mat',name:'Cabo',unit:'m'}],materialMovements:[{materialId:'mat',workOrderId:'b',workOrderKind:'subcontract',type:'exit',quantity:-3,unitCost:10,workCostTotal:'30.00'}]};
+ const h=profitabilityView([budget],[c],[],[],false,'',[],[],inventory);
+ assert.match(h,/Custo de consumo líquido/);assert.match(h,/Cabo/);assert.match(h,/Custo de estoque separado do caixa/);
+ const before=projectProfitability([budget],[c]).totals.forecast;
+ assert.equal(before,836875);
+});

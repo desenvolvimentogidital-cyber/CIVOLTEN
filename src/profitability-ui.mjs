@@ -1,10 +1,11 @@
 import {icon,e} from './views.mjs';
 import {brl} from './calc.mjs';
 import {projectProfitability} from './profitability.mjs';
+import {workMaterialsPanel} from './materials-ui.mjs';
 const num=x=>Number(x).toLocaleString('pt-BR',{maximumFractionDigits:3});
 const metric=(label,value)=>'<div class="fin-kpi"><span>'+e(label)+'</span><strong>'+brl(value)+'</strong></div>';
 const line=(label,value)=>'<p>'+e(label)+': <b>'+brl(value)+'</b></p>';
-export function profitabilityView(budgets,agreements,production,ledger,loading=false,error='',links=[],orders=[]){
+export function profitabilityView(budgets,agreements,production,ledger,loading=false,error='',links=[],orders=[],inventory={}){
  const header='<section class="fin-screen company-screen"><div class="page-heading"><button type="button" class="small-square" data-go="more" aria-label="Voltar">'+icon('back',23)+'</button><h1>Rentabilidade por obra</h1><span class="small-square is-empty"></span></div><button type="button" class="outlined-button" data-action="agreement-refresh"'+(loading?' disabled':'')+'>Atualizar dados</button>';
  if(loading||error)return header+'<p role="status">'+e(error||'Carregando dados...')+'</p></section>';
  const r=projectProfitability(budgets,agreements,production,ledger,links,orders),t=r.totals;
@@ -19,6 +20,7 @@ export function profitabilityView(budgets,agreements,production,ledger,loading=f
  '<h4>Caixa da obra</h4>'+line('Receitas a receber',p.cash.receivable)+line('Recebido',p.cash.received)+line('Outras despesas a pagar',p.cash.otherDue)+line('Outras despesas pagas',p.cash.otherPaid)+line('Saldo de caixa vinculado',p.cash.cashBalance)+
  '<button type="button" class="outlined-button" data-action="cash-link" data-id="'+e(p.id)+'">Vincular lançamento financeiro existente</button>'+
  p.cash.entries.map(x=>'<div class="budget-item-totals"><p>'+e(x.title)+' · '+brl(Math.round(Number(x.amount)*100))+' · '+(x.paidDate?'Baixado':'Em aberto')+'</p>'+(/^(SUBREC:|SUBPAR:)/.test(String(x.reference||''))?'<small>Vínculo automático protegido</small>':'<button type="button" class="outlined-button" data-action="cash-unlink" data-id="'+e(x.id)+'">Desvincular</button>')+'</div>').join('')+
+ workMaterialsPanel(inventory,p.id,'subcontract',false)+
  (p.forecast<0?'<p class="form-error">Atenção: previsão de prejuízo.</p>':p.forecast<p.originalForecast?'<p class="cost-pending-note">Atenção: margem projetada caiu.</p>':'')+
  p.items.map(i=>'<div class="budget-item-totals"><p><b>'+e(i.description)+'</b></p><p>Distribuído: '+num(i.assigned)+' / '+num(i.target)+' '+e(i.unit)+' · aprovado: '+num(i.approved)+' '+e(i.unit)+'</p>'+line('Custo previsto atualizado',i.expectedCrew)+'</div>').join('')+
  '</article>').join(''):'<p class="fin-empty">Nenhum orçamento de empreitada válido.</p>')+
