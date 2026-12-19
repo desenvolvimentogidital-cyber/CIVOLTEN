@@ -23,6 +23,7 @@ import {productionDialog,productionDecisionDialog} from './production-ui.mjs';
 import {profitabilityView,cashLinkDialog} from './profitability-ui.mjs';
 import {fetchOrders,registerOrder,transitionOrder,orderInput} from './subcontract-orders.mjs';
 import {cancelRecord,cancellationDialog} from './subcontract-cancellation.mjs';
+import {reverseSettlement,settlementHistory,reversalDialog} from './settlement-reversal.mjs';
 import {receivableInput,registerReceivable,receivableDialog} from './subcontract-receivable.mjs';
 import {subcontractOrdersView,orderDialog} from './subcontract-orders-ui.mjs';
 import {fetchCashLinks,linkCash,unlinkCash,availableCashEntries} from './project-cash.mjs';
@@ -802,6 +803,26 @@ async function removeRecord(){
   try{safeSave(localStorage,state.user.id,copy)}catch{/* cache opcional */}
   closeEditor();render();delayToast('Excluído do Supabase.');
  }catch(err){delayToast('Não foi possível excluir: '+err.message);}
+}
+async function openReversal(id){
+ const owner=state.user?.id,item=state.data.ledger.find(x=>x.id===id);
+ if(!owner||state.busy||state.cloudError||!item||! /^(SUBMED:|SUBREC:)/.test(String(item.reference||'')))return;
+ state.busy=true;
+ try{const history=await settlementHistory(auth,owner,id);if(state.user?.id!==owner)return;
+ state.editor={kind:'settlement-reversal',owner,item};modal.innerHTML=reversalDialog(item,history);modal.showModal();}
+ catch(err){delayToast(String(err.message||err));}finally{state.busy=false;}
+}
+async function saveReversal(form){
+ const ed=state.editor,owner=state.user?.id;if(ed?.kind!=='settlement-reversal'||ed.owner!==owner||state.busy)return;
+ const button=form.querySelector('[type=submit]'),error=form.querySelector('#reversal-error');state.busy=true;if(button)button.disabled=true;
+ try{const raw=Object.fromEntries(new FormData(form));if(raw.confirmed!=='on')throw Error('Confirme a correção da baixa.');
+ await reverseSettlement(auth,owner,ed.item,raw.reason);
+ if(state.user?.id!==owner)return;
+ if(state.editor===ed)closeEditor();
+ await refreshAgreements();
+ render();delayToast('Baixa corrigida. Conta reaberta e histórico preservado.');
+ }catch(err){if(state.user?.id===owner&&error){error.textContent=String(err.message||err);error.hidden=false;}}
+ finally{state.busy=false;if(button)button.disabled=false;}
 }
 async function markPaid(id){
  if(state.busy||state.cloudError||!state.user)return;
@@ -2052,6 +2073,7 @@ mount.addEventListener('click',async event=>{
  else if(action==='supplier-delete'){await deleteInventoryRecord('suppliers',b.dataset.id);}
  else if(action==='new-income'){openEditor('ledger',null,'income');}
  else if(action==='new-expense'){openEditor('ledger',null,'expense');}
+ else if(action==='settlement-reversal'){await openReversal(b.dataset.id);}
  else if(action==='mark-paid'){await markPaid(b.dataset.id);}
  else if(action==='export-csv'){exportReport();}
  else if(action==='print-report'){window.print();}
@@ -2164,6 +2186,7 @@ modal.addEventListener('input',event=>{
 modal.addEventListener('input',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);});
 modal.addEventListener('change',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);});
 modal.addEventListener('submit',event=>{
+ if(event.target.id==='settlement-reversal-form'){event.preventDefault();void saveReversal(event.target);return;}
  if(event.target.id==='sub-receivable-form'){event.preventDefault();void saveReceivable(event.target);return;}
  if(event.target.id==='sub-order-form'){event.preventDefault();void saveSubOrder(event.target);return;}
  if(event.target.id==='sub-cancel-form'){event.preventDefault();void saveCancellation(event.target);return;}

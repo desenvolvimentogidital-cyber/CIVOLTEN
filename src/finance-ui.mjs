@@ -33,6 +33,7 @@ const entryList=(items,today=localToday())=>{
    (!paid?'<button class="fin-pay-button" type="button" data-action="mark-paid" data-id="'+e(item.id)+'" aria-label="'+
      (item.kind==='income'?'Registrar recebimento':'Registrar pagamento')+'">'+icon('check',15)+
     (item.kind==='income'?' Receber':sub?' Registrar pagamento':' Pagar')+'</button>':'')+
+   (sub||receipt?'<button type="button" class="outlined-button" data-action="settlement-reversal" data-id="'+e(item.id)+'">'+(paid?'Corrigir baixa / histórico':'Histórico de correções')+'</button>':'')+
    '</div>';
  }).join('')+'</div>';
 };

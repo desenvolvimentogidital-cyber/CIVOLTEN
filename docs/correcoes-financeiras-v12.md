@@ -1,0 +1,2 @@
+# Correção de baixas 0.12
+Recebíveis SUBREC e despesas SUBMED podem ter baixa reaberta mediante motivo, confirmação e histórico imutável. Evento e atualização são atômicos, com trava na obrigação; valor, vencimento, medição e contrato permanecem congelados. Não reverte dinheiro, não é distrato ou ajuste contábil de períodos encerrados. O fluxo exige conferência real. Próximos pontos: parcelas e cancelamento com produção, aceite eletrônico, homologação no aparelho.
