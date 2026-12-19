@@ -149,6 +149,7 @@ async function fetchKind(client,userId,kind){
 }
 // Após apontar HH, aprovar medição ou gerar recebível, não recarregar as 2617
 // composições do catálogo nem as tabelas de custo para atualizar a tela.
+export async function fetchBudgetsRemote(client,userId){checkId(userId);return fetchKind(client,userId,'budgets');}
 export async function fetchOperationsRemote(client,userId,current){
  checkId(userId);
  const out={...current};
