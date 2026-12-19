@@ -1,10 +1,11 @@
 import {priceBudget} from './budget.mjs';
 import {productionSummary} from './production.mjs';
+import {projectCashSummary} from './project-cash.mjs';
 const q=v=>Math.round(Number(v)*1000);
 const sum=(rows,key)=>rows.reduce((s,r)=>s+r[key],0);
 const cents=v=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<0)throw Error('Valor monetário inválido.');return n;};
 const estimate=(qty,rate)=>Number((BigInt(qty)*BigInt(Math.round(Number(rate)*100))+999n)/1000n);
-export function projectProfitability(budgets=[],agreements=[],production=[],ledger=[]){
+export function projectProfitability(budgets=[],agreements=[],production=[],ledger=[],links=[]){
  const projects=[],warnings=[];
  for(const b of budgets){
   if(!b.id||b.demo!==false||b.pricing?.mode!=='subcontract')continue;
@@ -26,7 +27,8 @@ export function projectProfitability(budgets=[],agreements=[],production=[],ledg
    const expectedCrew=sum(items,'expectedCrew'),otherExpenses=sum(items,'otherExpenses'),sale=cents(p.totalSale),tax=cents(p.totalTax);
    const forecast=sale-tax-otherExpenses-expectedCrew;
    const approvedCost=sum(items,'approvedCost'),paid=sum(items,'paid');
-   projects.push({id:b.id,project:b.project||b.title,customer:b.customer,items,contracts:contracts.length,sale,tax,otherExpenses,expectedCrew,plannedCrew:sum(items,'plannedCrew'),contracted:sum(items,'contracted'),unassignedEstimate:sum(items,'unassignedEstimate'),approvedCost,paid,open:approvedCost-paid,forecast,originalForecast:p.profit,margin:sale?forecast/sale*100:0});
+   const cash=projectCashSummary(b.id,links,ledger,paid);
+   projects.push({id:b.id,project:b.project||b.title,customer:b.customer,items,cash,contracts:contracts.length,sale,tax,otherExpenses,expectedCrew,plannedCrew:sum(items,'plannedCrew'),contracted:sum(items,'contracted'),unassignedEstimate:sum(items,'unassignedEstimate'),approvedCost,paid,open:approvedCost-paid,forecast,originalForecast:p.profit,margin:sale?forecast/sale*100:0});
   }catch(err){warnings.push({id:b.id,label:b.project||b.title,reason:String(err.message||err)});}
  }
  const included=new Set(projects.map(p=>p.id));
@@ -34,5 +36,6 @@ export function projectProfitability(budgets=[],agreements=[],production=[],ledg
  if(missing.length)warnings.push({label:'Contratos sem orçamento válido no painel',reason:missing.length+' registro(s) fora dos totais.'});
  const committed=projects.filter(p=>p.contracts>0);
  const totals=Object.fromEntries(['sale','tax','otherExpenses','expectedCrew','plannedCrew','contracted','unassignedEstimate','approvedCost','paid','open','forecast','originalForecast'].map(k=>[k,sum(committed,k)]));
- return {projects,committed,totals,warnings};
+ const cashTotals=Object.fromEntries(['receivable','received','otherDue','otherPaid','teamPaid','cashBalance'].map(k=>[k,sum(projects.map(p=>p.cash),k)]));
+ return {projects,committed,totals,cashTotals,warnings};
 }

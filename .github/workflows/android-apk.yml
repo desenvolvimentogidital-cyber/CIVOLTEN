@@ -45,10 +45,25 @@ jobs:
       - name: Verificar assinatura e pacote
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
-          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p apk
           cp "$APK" apk/CIVOLTEN-teste.apk
           sha256sum apk/CIVOLTEN-teste.apk > apk/SHA256.txt
+      - name: Compilar alternativa para instalação paralela
+        run: |
+          gradle -p android --no-daemon -PparallelInstall assembleDebug
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='br.com.civolten.teste.v07'"
+          mkdir -p apk-paralelo
+          cp "$APK" apk-paralelo/CIVOLTEN-0.7-paralelo.apk
+          sha256sum apk-paralelo/CIVOLTEN-0.7-paralelo.apk > apk-paralelo/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CIVOLTEN-APK-paralelo
+          path: apk-paralelo/
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: CIVOLTEN-APK-teste
