@@ -22,7 +22,7 @@ export function eligibleItems(budgets=[],agreements=[]){
   if(!uuid(b.id)||b.demo!==false||b.pricing?.mode!=='subcontract'||b.commercial?.laborOnly!==true)continue;
   let p;try{p=priceBudget(b);}catch{continue;}if(!p)continue;
   for(const item of p.rows){
-   const reserved=agreements.filter(a=>a.budget_id===b.id&&a.item_id===item.id).reduce((s,a)=>s+Math.round(Number(a.quantity)*1000),0);
+   const reserved=agreements.filter(a=>!a.cancelled_at&&a.budget_id===b.id&&a.item_id===item.id).reduce((s,a)=>s+Math.round(Number(a.quantity)*1000),0);
    const remaining=(Math.round(item.quantity*1000)-reserved)/1000;
    if(remaining>0)out.push({key:b.id+'|'+item.id,budgetId:b.id,itemId:item.id,project:b.project||b.title,customer:b.customer,description:item.description,unit:item.unit,remaining,plannedRate:item.contractorRate});
   }

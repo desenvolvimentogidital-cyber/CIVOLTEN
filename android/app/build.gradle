@@ -8,12 +8,12 @@ android {
         applicationId 'br.com.civolten.teste'
         minSdk 26
         targetSdk 34
-        versionCode 8
-        versionName '0.8-teste'
+        versionCode 9
+        versionName '0.9-teste'
         manifestPlaceholders = [appLabel: 'CIVOLTEN Teste']
         if (project.hasProperty('parallelInstall')) {
-            applicationIdSuffix '.v08'
-            manifestPlaceholders = [appLabel: 'CIVOLTEN 0.8 Homologação']
+            applicationIdSuffix '.v09'
+            manifestPlaceholders = [appLabel: 'CIVOLTEN 0.9 Homologação']
         }
     }
     buildTypes {

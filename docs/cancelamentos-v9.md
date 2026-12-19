@@ -1,0 +1,2 @@
+# Cancelamentos controlados 0.9
+Cancelamento interno de subempreitada somente após acordo real e sem medição pendente ou aprovada. Libera metragem para nova equipe, conserva histórico e preço original; bloqueia novas medições. Ordem pode ser cancelada quando não possui contratos ativos ou lançamentos financeiros vinculados. Proposta continua congelada; duplicar se necessário. Não é distrato eletrônico, não quita obrigações, não estorna pagamentos. Valores cancelados não compõem custo contratado ativo. Estornos e cancelamento parcial com produção permanecem bloqueados.

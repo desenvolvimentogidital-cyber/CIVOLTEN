@@ -22,6 +22,7 @@ import {fetchProduction,productionInput,registerProduction,decideProduction} fro
 import {productionDialog,productionDecisionDialog} from './production-ui.mjs';
 import {profitabilityView,cashLinkDialog} from './profitability-ui.mjs';
 import {fetchOrders,registerOrder,transitionOrder,orderInput} from './subcontract-orders.mjs';
+import {cancelRecord,cancellationDialog} from './subcontract-cancellation.mjs';
 import {subcontractOrdersView,orderDialog} from './subcontract-orders-ui.mjs';
 import {fetchCashLinks,linkCash,unlinkCash,availableCashEntries} from './project-cash.mjs';
 import {fetchBudgetsRemote} from './cloud.mjs';
@@ -101,7 +102,7 @@ function render(){
  else if(state.view==='appearance')html=appearanceView(state.data.company);
  else if(state.view==='subcontracts')html=subcontractView(state.data.company);
  else if(state.view==='contractors')html=contractorsView(state.contractorsOwner===state.user.id?state.contractors:[],state.contractorsLoading,state.contractorsError);
- else if(state.view==='profitability')html=profitabilityView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.cashLinks:[]);
+ else if(state.view==='profitability')html=profitabilityView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.cashLinks:[],state.agreementsOwner===state.user.id?state.subOrders:[]);
  else if(state.view==='sub-orders')html=subcontractOrdersView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.agreementsLoading,state.agreementsError);
  else if(state.view==='agreements')html=agreementsView(state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsOwner===state.user.id?state.subOrders:[]);
  else if(state.view==='budgets')html=budgetsView(state.data);
@@ -324,6 +325,21 @@ async function changeSubOrder(id,next){
  state.busy=true;
  try{await transitionOrder(auth,owner,id,row.status,next);if(state.user?.id===owner){await refreshAgreements();delayToast('Situação da ordem atualizada.');}}
  catch(err){delayToast(String(err.message||err));}finally{state.busy=false;}
+}
+function openCancellation(id,type){
+ const owner=state.user?.id;if(!owner||state.agreementsOwner!==owner||state.agreementsLoading||state.agreementsError||state.busy)return;
+ const row=type==='contract'?state.agreements.find(x=>x.id===id&&!x.cancelled_at):state.subOrders.find(x=>x.budget_id===id&&['issued','in_progress'].includes(x.status));
+ if(!row)return;
+ state.editor={kind:'sub-cancel',owner,id,type};modal.innerHTML=cancellationDialog(type);modal.showModal();
+}
+async function saveCancellation(form){
+ const ed=state.editor,owner=state.user?.id;if(ed?.kind!=='sub-cancel'||ed.owner!==owner||state.busy)return;
+ const button=form.querySelector('[type=submit]'),error=form.querySelector('#cancel-error');state.busy=true;if(button)button.disabled=true;
+ try{const input=Object.fromEntries(new FormData(form));if(input.confirmed!=='on')throw Error('Confirme o cancelamento acordado.');
+  await cancelRecord(auth,owner,ed.type,ed.id,input.reason);
+  if(state.user?.id!==owner)return;if(state.editor===ed)closeEditor();await refreshAgreements();delayToast('Cancelamento registrado; histórico preservado.');
+ }catch(err){if(state.user?.id===owner&&error){error.textContent=String(err.message||err);error.hidden=false;}}
+ finally{state.busy=false;if(button)button.disabled=false;}
 }
 function openProduction(id,decision=null){
  const owner=state.user?.id;
@@ -1940,6 +1956,8 @@ mount.addEventListener('click',async event=>{
  if(action==='sub-order-new'){openSubOrder(b.dataset.id);return;}
  if(action==='sub-order-start'){void changeSubOrder(b.dataset.id,'in_progress');return;}
  if(action==='sub-order-finish'){void changeSubOrder(b.dataset.id,'completed');return;}
+ if(action==='sub-contract-cancel'){openCancellation(b.dataset.id,'contract');return;}
+ if(action==='sub-order-cancel'){openCancellation(b.dataset.id,'order');return;}
  if(action==='agreement-refresh'){void refreshAgreements();return;}
  if(action==='contractor-new'){openContractor();return;}
  if(action==='contractor-edit'){openContractor(b.dataset.id);return;}
@@ -2132,6 +2150,7 @@ modal.addEventListener('input',event=>{if(event.target.form?.id==='agreement-for
 modal.addEventListener('change',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);});
 modal.addEventListener('submit',event=>{
  if(event.target.id==='sub-order-form'){event.preventDefault();void saveSubOrder(event.target);return;}
+ if(event.target.id==='sub-cancel-form'){event.preventDefault();void saveCancellation(event.target);return;}
  if(event.target.id==='cash-link-form'){event.preventDefault();void saveCashLink(event.target);return;}
  if(event.target.id==='production-form'){event.preventDefault();void saveProductionForm(event.target);return;}
  if(event.target.id==='agreement-form'){event.preventDefault();void saveAgreementForm(event.target);return;}

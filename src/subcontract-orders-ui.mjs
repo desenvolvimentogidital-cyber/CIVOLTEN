@@ -15,13 +15,13 @@ export function subcontractOrdersView(budgets,orders,agreements,production,loadi
  if(!p)return '';
  const o=orders.find(x=>x.budget_id===b.id),progress=orderProgress(b,agreements,production);
  return '<article class="budget-item"><h3>'+e(b.project||b.title)+'</h3><p>'+e(b.customer)+' · '+brl(p.totalSale)+'</p>'+
- (o?'<p><b>'+({issued:'Emitida · aguardando início',in_progress:'Em execução',completed:'Concluída fisicamente'}[o.status]||'Situação desconhecida')+'</b></p><p>Aceite: '+e(o.accepted_on)+' · '+e(o.acceptance_ref)+'</p><p>Prazo: '+e(o.planned_start)+' a '+e(o.planned_end)+'</p>'+
- (o.started_at?'<p>Início registrado: '+e(o.started_at.slice(0,10))+'</p>':'')+(o.completed_at?'<p>Conclusão registrada: '+e(o.completed_at.slice(0,10))+'</p>':'')+
+ (o?'<p><b>'+({issued:'Emitida · aguardando início',in_progress:'Em execução',completed:'Concluída fisicamente',cancelled:'Cancelada'}[o.status]||'Situação desconhecida')+'</b></p><p>Aceite: '+e(o.accepted_on)+' · '+e(o.acceptance_ref)+'</p><p>Prazo: '+e(o.planned_start)+' a '+e(o.planned_end)+'</p>'+
+ (o.status==='cancelled'?'<p>Motivo: '+e(o.cancellation_reason)+'</p>':'')+(o.started_at?'<p>Início registrado: '+e(o.started_at.slice(0,10))+'</p>':'')+(o.completed_at?'<p>Conclusão registrada: '+e(o.completed_at.slice(0,10))+'</p>':'')+
  progress.items.map(i=>'<p>'+e(i.description)+': '+n(i.assigned)+' distribuído / '+n(i.approved)+' aprovado / '+n(i.target)+' '+e(i.unit)+'</p>').join('')+
  (o.status==='issued'?button('sub-order-start',b.id,'Iniciar obra'):o.status==='in_progress'?progress.complete?button('sub-order-finish',b.id,'Concluir obra'):'<p>Conclusão depende da distribuição e aprovação de todos os serviços.</p>':'')+
- '<button type="button" class="outlined-button" data-go="agreements">Contratos e medições</button>':button('sub-order-new',b.id,'Registrar aceite e emitir OS'))+'</article>';
+ (['issued','in_progress'].includes(o.status)&&!agreements.some(a=>a.budget_id===b.id&&!a.cancelled_at)?button('sub-order-cancel',b.id,'Cancelar ordem sem contratos ativos'):'')+'<button type="button" class="outlined-button" data-go="agreements">Contratos e medições</button>':button('sub-order-new',b.id,'Registrar aceite e emitir OS'))+'</article>';
  }).join(''):'<p class="fin-empty">Crie e salve um orçamento terceirizado primeiro.</p>')+
- '<p class="fin-helper">Registro interno do aceite informado pelo gestor, não assinatura eletrônica do cliente. Não gera cobrança automática. Alterações comerciais exigem revisão formal; cancelamentos e estornos ainda não disponíveis.</p></section>';
+ '<p class="fin-helper">Registro interno do aceite informado pelo gestor, não assinatura eletrônica do cliente. Não gera cobrança automática. Alterações comerciais exigem revisão formal; cancelamento limitado a ordens sem contratos ativos nem lançamentos vinculados; estornos ainda não disponíveis.</p></section>';
 }
 export function orderDialog(b){
  const today=localToday();

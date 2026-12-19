@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cancelRecord,cancellationDialog} from '../src/subcontract-cancellation.mjs';
+import {eligibleItems} from '../src/agreements.mjs';
+import {orderProgress} from '../src/subcontract-orders.mjs';
+import {projectProfitability} from '../src/profitability.mjs';
+const id='00000000-0000-4000-8000-000000000001';
+const b={id,customer:'Cliente',title:'Obra',demo:false,pricing:{mode:'subcontract',taxPct:6,marginPct:30,companyName:'CIVOLTEN',capturedOn:'2026-12-19'},commercial:{laborOnly:true},items:[{id:'a',description:'Drywall',source:'manual',unit:'m²',quantity:473,laborHours:0,directCost:0,contractorRate:40,contractorExtra:0}]};
+const c={id:'c',budget_id:id,item_id:'a',quantity:473,unit:'m²',total_cents:1892000,cancelled_at:'2026-12-19'};
+test('cancelamento devolve quantidade e não soma custo cancelado',()=>{assert.equal(eligibleItems([b],[c])[0].remaining,473);assert.equal(orderProgress(b,[c]).items[0].assigned,0);assert.equal(projectProfitability([b],[c]).projects[0].contracted,0);assert.equal(projectProfitability([b],[c]).totals.sale,0);});
+test('ordem cancelada preserva informação histórica fora do consolidado',()=>{const p=projectProfitability([b],[c],[],[],[],[{budget_id:id,status:'cancelled'}]);assert.equal(p.projects[0].cancelled,true);assert.equal(p.totals.sale,0);});
+test('cancelamento exige motivo e sessão, sem delete',async()=>{let patch;const q={eq:()=>q,select:()=>({single:async()=>({data:{id}})})};const client={auth:{getUser:async()=>({data:{user:{id}}})},from:()=>({update:p=>{patch=p;return q}})};await cancelRecord(client,id,'contract',id,'Acordado');assert.deepEqual(patch,{cancellation_reason:'Acordado'});await assert.rejects(()=>cancelRecord(client,id,'contract',id,''));assert.match(cancellationDialog('contract'),/histórico preservado/);});

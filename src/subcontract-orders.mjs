@@ -12,7 +12,7 @@ export function orderInput(budget,raw){
 export function orderProgress(budget,agreements=[],measurements=[]){
  const rows=priceBudget(budget)?.rows||[];
  const q=x=>Math.round(Number(x)*1000);
- const contracts=agreements.filter(x=>x.budget_id===budget.id);
+ const contracts=agreements.filter(x=>!x.cancelled_at&&x.budget_id===budget.id);
  const items=rows.map(r=>{
   const c=contracts.filter(a=>a.item_id===r.id),ids=new Set(c.map(a=>a.id));
   const m=measurements.filter(x=>ids.has(x.contract_id));
