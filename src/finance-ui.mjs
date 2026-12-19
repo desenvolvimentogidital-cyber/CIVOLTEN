@@ -23,7 +23,7 @@ const entryList=(items,today=localToday())=>{
  return '<div class="fin-entry-list">'+items.map(item=>{
   const paid=!!item.paidDate;
   const late=!paid&&item.dueDate<today;
-  const sub=String(item.reference||'').startsWith('SUBMED:'),receipt=String(item.reference||'').startsWith('SUBREC:');
+  const sub=String(item.reference||'').startsWith('SUBMED:'),receipt=/^(SUBREC:|SUBPAR:)/.test(String(item.reference||''));
   return '<div class="fin-entry"><button class="fin-entry-main" type="button" '+(receipt?'data-go="profitability"':sub?'data-go="agreements"':'data-action="edit" data-kind="ledger" data-id="'+e(item.id)+'"')+'>'+
    '<span class="fin-entry-icon">'+icon(item.kind==='income'?'arrowup':'coins',20)+'</span>'+
    '<span class="fin-entry-text"><b>'+e(item.title)+'</b><small>'+

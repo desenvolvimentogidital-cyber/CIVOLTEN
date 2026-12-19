@@ -5,7 +5,7 @@ const uuid=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.
 async function session(client,owner){const s=await client.auth.getUser();if(!uuid(owner)||s.error||s.data?.user?.id!==owner)throw Error('Sessão inválida.');}
 export async function reverseSettlement(client,owner,item,reason){
  await session(client,owner);const s=String(reason??'').trim();
- if(!uuid(item.id)||!item.paidDate||! /^(SUBMED:|SUBREC:)/.test(String(item.reference||''))||!s||s.length>500)throw Error('Informe uma baixa e motivo válidos.');
+ if(!uuid(item.id)||!item.paidDate||! /^(SUBMED:|SUBREC:|SUBPAR:)/.test(String(item.reference||''))||!s||s.length>500)throw Error('Informe uma baixa e motivo válidos.');
  const {data,error}=await client.from(table).insert({user_id:owner,ledger_id:item.id,prior_paid_date:item.paidDate,reason:s}).select('id').single();
  if(error||!data?.id)throw Error(error?.message||'Banco não confirmou a correção.');
 }

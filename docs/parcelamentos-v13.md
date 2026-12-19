@@ -1,0 +1,2 @@
+# Recebíveis parcelados 0.13
+Uma programação mensal de 2 a 24 parcelas por ordem aceita, em transação única, com total calculado pelo snapshot e divisão exata em centavos; primeiro vencimento informado, meses seguintes ancorados nele, sem juros. Cada parcela tem baixa e correção protegida. Bloqueia cobrança integral simultânea, receita manual vinculada e cancelamento da ordem com cobrança. Preserva cobranças anteriores. Não converte recebíveis existentes, não permite parcelas personalizadas, não faz cobrança bancária. Pacote e assinatura permanentes mantidos.

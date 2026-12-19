@@ -25,6 +25,7 @@ import {fetchOrders,registerOrder,transitionOrder,orderInput} from './subcontrac
 import {cancelRecord,cancellationDialog} from './subcontract-cancellation.mjs';
 import {reverseSettlement,settlementHistory,reversalDialog} from './settlement-reversal.mjs';
 import {receivableInput,registerReceivable,receivableDialog} from './subcontract-receivable.mjs';
+import {installmentInput,registerInstallments,installmentDialog} from './subcontract-installments.mjs';
 import {subcontractOrdersView,orderDialog} from './subcontract-orders-ui.mjs';
 import {fetchCashLinks,linkCash,unlinkCash,availableCashEntries} from './project-cash.mjs';
 import {fetchBudgetsRemote} from './cloud.mjs';
@@ -305,15 +306,15 @@ async function removeCashLink(id){
  try{await unlinkCash(auth,owner,id);if(state.user?.id===owner){await refreshAgreements();delayToast('Vínculo removido; lançamento preservado.');}}
  catch(err){delayToast(String(err.message||err));}finally{state.busy=false;}
 }
-function openReceivable(id){
+function openReceivable(id,installments=false){
  const owner=state.user?.id;if(!owner||state.agreementsOwner!==owner||state.agreementsLoading||state.agreementsError||state.busy)return;
  const b=state.profitBudgets.find(x=>x.id===id),o=state.subOrders.find(x=>x.budget_id===id&&x.status!=='cancelled');if(!b||!o)return;
- state.editor={kind:'sub-receivable',owner,budget:b,order:o};modal.innerHTML=receivableDialog(b);modal.showModal();
+ state.editor={kind:'sub-receivable',owner,budget:b,order:o,installments};modal.innerHTML=installments?installmentDialog(b,o):receivableDialog(b);modal.showModal();
 }
 async function saveReceivable(form){
  const ed=state.editor,owner=state.user?.id;if(ed?.kind!=='sub-receivable'||ed.owner!==owner||state.busy)return;
  const button=form.querySelector('[type=submit]'),error=form.querySelector('#receivable-error');state.busy=true;if(button)button.disabled=true;
- try{const row=receivableInput(ed.budget,ed.order,Object.fromEntries(new FormData(form)));await registerReceivable(auth,owner,row);
+ try{const raw=Object.fromEntries(new FormData(form));if(ed.installments)await registerInstallments(auth,owner,installmentInput(ed.budget,ed.order,raw));else await registerReceivable(auth,owner,receivableInput(ed.budget,ed.order,raw));
  if(state.user?.id!==owner)return;if(state.editor===ed)closeEditor();await refreshAgreements();delayToast('Conta a receber registrada, sem movimentação bancária.');}
  catch(err){if(state.user?.id===owner&&error){error.textContent=String(err.message||err);error.hidden=false;}}
  finally{state.busy=false;if(button)button.disabled=false;}
@@ -806,7 +807,7 @@ async function removeRecord(){
 }
 async function openReversal(id){
  const owner=state.user?.id,item=state.data.ledger.find(x=>x.id===id);
- if(!owner||state.busy||state.cloudError||!item||! /^(SUBMED:|SUBREC:)/.test(String(item.reference||'')))return;
+ if(!owner||state.busy||state.cloudError||!item||! /^(SUBMED:|SUBREC:|SUBPAR:)/.test(String(item.reference||'')))return;
  state.busy=true;
  try{const history=await settlementHistory(auth,owner,id);if(state.user?.id!==owner)return;
  state.editor={kind:'settlement-reversal',owner,item};modal.innerHTML=reversalDialog(item,history);modal.showModal();}
@@ -832,7 +833,7 @@ async function markPaid(id){
  state.busy=true;
  try{
   const next={...item,paidDate:localToday()};
-  if(/^(SUBMED:|SUBREC:)/.test(String(item.reference||''))){
+  if(/^(SUBMED:|SUBREC:|SUBPAR:)/.test(String(item.reference||''))){
    const {data,error}=await auth.from('cv_financial_entries_v1').update({paid_date:next.paidDate}).eq('id',item.id).eq('user_id',state.user.id).select('id').single();
    if(error||data?.id!==item.id)throw Error(error?.message||'Banco não confirmou pagamento.');
   }else await putRemote(auth,state.user.id,'ledger',next);
@@ -1989,6 +1990,7 @@ mount.addEventListener('click',async event=>{
  if(action==='cash-link'){openCashLink(b.dataset.id);return;}
  if(action==='cash-unlink'){void removeCashLink(b.dataset.id);return;}
  if(action==='sub-receivable-new'){openReceivable(b.dataset.id);return;}
+ if(action==='sub-installments-new'){openReceivable(b.dataset.id,true);return;}
  if(action==='sub-order-new'){openSubOrder(b.dataset.id);return;}
  if(action==='sub-order-start'){void changeSubOrder(b.dataset.id,'in_progress');return;}
  if(action==='sub-order-finish'){void changeSubOrder(b.dataset.id,'completed');return;}
