@@ -25,7 +25,7 @@ import {fetchOrders,registerOrder,transitionOrder,orderInput} from './subcontrac
 import {cancelRecord,cancellationDialog} from './subcontract-cancellation.mjs';
 import {reverseSettlement,settlementHistory,reversalDialog} from './settlement-reversal.mjs';
 import {receivableInput,registerReceivable,receivableDialog} from './subcontract-receivable.mjs';
-import {installmentInput,registerInstallments,installmentDialog} from './subcontract-installments.mjs';
+import {installmentInput,registerInstallments,installmentDialog,installmentPreview} from './subcontract-installments.mjs';
 import {subcontractOrdersView,orderDialog} from './subcontract-orders-ui.mjs';
 import {fetchCashLinks,linkCash,unlinkCash,availableCashEntries} from './project-cash.mjs';
 import {fetchBudgetsRemote} from './cloud.mjs';
@@ -309,7 +309,7 @@ async function removeCashLink(id){
 function openReceivable(id,installments=false){
  const owner=state.user?.id;if(!owner||state.agreementsOwner!==owner||state.agreementsLoading||state.agreementsError||state.busy)return;
  const b=state.profitBudgets.find(x=>x.id===id),o=state.subOrders.find(x=>x.budget_id===id&&x.status!=='cancelled');if(!b||!o)return;
- state.editor={kind:'sub-receivable',owner,budget:b,order:o,installments};modal.innerHTML=installments?installmentDialog(b,o):receivableDialog(b);modal.showModal();
+ state.editor={kind:'sub-receivable',owner,budget:b,order:o,installments};modal.innerHTML=installments?installmentDialog(b,o):receivableDialog(b);if(installments)installmentPreview(modal.querySelector('#sub-receivable-form'),b,o);modal.showModal();
 }
 async function saveReceivable(form){
  const ed=state.editor,owner=state.user?.id;if(ed?.kind!=='sub-receivable'||ed.owner!==owner||state.busy)return;
@@ -2185,8 +2185,8 @@ modal.addEventListener('input',event=>{
     ['laborHours','directCost','quantity','unit','contractorRate','contractorExtra'].includes(event.target.name))
    refreshBudgetServiceEstimate();
 });
-modal.addEventListener('input',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);});
-modal.addEventListener('change',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);});
+modal.addEventListener('input',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);if(event.target.form?.id==='sub-receivable-form'&&state.editor?.installments)installmentPreview(event.target.form,state.editor.budget,state.editor.order);});
+modal.addEventListener('change',event=>{if(event.target.form?.id==='agreement-form')agreementPreview(event.target.form,state.editor);if(event.target.form?.id==='sub-receivable-form'&&state.editor?.installments)installmentPreview(event.target.form,state.editor.budget,state.editor.order);});
 modal.addEventListener('submit',event=>{
  if(event.target.id==='settlement-reversal-form'){event.preventDefault();void saveReversal(event.target);return;}
  if(event.target.id==='sub-receivable-form'){event.preventDefault();void saveReceivable(event.target);return;}

@@ -1,0 +1,3 @@
+# CIVOLTEN 0.14 — Conferência de recebíveis
+
+Prévia de cada parcela mensal com valor em centavos e vencimento, recalculada quando o gestor muda quantidade ou primeiro vencimento. A regra de datas replica a programação 0.13 (dia original, último dia nos meses menores). Resumo por ordem com total, recebido, aberto, atrasado e vencimento aberto mais antigo. Atrasados são parte do aberto, não somados novamente. Nenhuma mudança de schema ou de política de assinatura; a criação continua protegida pelo RPC existente. A prévia não gera lançamentos. Homologação: conferir prévia versus lançamentos reais, baixa/correção e instalação sobre a 0.13.

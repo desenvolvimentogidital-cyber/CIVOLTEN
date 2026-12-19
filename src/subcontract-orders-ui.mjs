@@ -3,7 +3,7 @@ import {brl} from './calc.mjs';
 import {priceBudget} from './budget.mjs';
 import {localToday} from './finance.mjs';
 import {orderProgress} from './subcontract-orders.mjs';
-import {isOrderReceipt} from './subcontract-installments.mjs';
+import {isOrderReceipt,receiptOverviewHtml} from './subcontract-installments.mjs';
 const n=x=>Number(x).toLocaleString('pt-BR',{maximumFractionDigits:3});
 const button=(action,id,label)=>'<button type="button" class="outlined-button" data-action="'+action+'" data-id="'+e(id)+'">'+label+'</button>';
 export function subcontractOrdersView(budgets,orders,agreements,production,loading=false,error='',ledger=[],links=[]){
@@ -18,7 +18,7 @@ export function subcontractOrdersView(budgets,orders,agreements,production,loadi
  const receipts=ledger.filter(x=>isOrderReceipt(x,b.id)),manual=links.some(l=>l.budget_id===b.id&&ledger.some(x=>x.id===l.ledger_id&&x.kind==='income'));
  return '<article class="budget-item"><h3>'+e(b.project||b.title)+'</h3><p>'+e(b.customer)+' · '+brl(p.totalSale)+'</p>'+
  (o?'<p><b>'+({issued:'Emitida · aguardando início',in_progress:'Em execução',completed:'Concluída fisicamente',cancelled:'Cancelada'}[o.status]||'Situação desconhecida')+'</b></p><p>Aceite: '+e(o.accepted_on)+' · '+e(o.acceptance_ref)+'</p><p>Prazo: '+e(o.planned_start)+' a '+e(o.planned_end)+'</p>'+
- (o.status==='cancelled'?'<p>Motivo: '+e(o.cancellation_reason)+'</p>':'')+(receipts.length?'<h4>Contas a receber</h4>'+receipts.sort((a,z)=>a.dueDate.localeCompare(z.dueDate)).map(x=>'<p>'+e(x.title)+' · '+brl(Math.round(Number(x.amount)*100))+' · '+e(x.dueDate)+' · '+(x.paidDate?'Recebida':'Em aberto')+'</p>').join(''):o.status!=='cancelled'?(manual?'<p>Receitas manuais vinculadas: nova cobrança bloqueada.</p>':button('sub-receivable-new',b.id,'Gerar conta integral')+button('sub-installments-new',b.id,'Programar parcelas mensais')):'')+(o.started_at?'<p>Início registrado: '+e(o.started_at.slice(0,10))+'</p>':'')+(o.completed_at?'<p>Conclusão registrada: '+e(o.completed_at.slice(0,10))+'</p>':'')+
+ (o.status==='cancelled'?'<p>Motivo: '+e(o.cancellation_reason)+'</p>':'')+(receipts.length?'<h4>Contas a receber</h4>'+receiptOverviewHtml(receipts)+receipts.sort((a,z)=>a.dueDate.localeCompare(z.dueDate)).map(x=>'<p>'+e(x.title)+' · '+brl(Math.round(Number(x.amount)*100))+' · '+e(x.dueDate)+' · '+(x.paidDate?'Recebida':x.dueDate<localToday()?'Atrasada':'Em aberto')+'</p>').join(''):o.status!=='cancelled'?(manual?'<p>Receitas manuais vinculadas: nova cobrança bloqueada.</p>':button('sub-receivable-new',b.id,'Gerar conta integral')+button('sub-installments-new',b.id,'Programar parcelas mensais')):'')+(o.started_at?'<p>Início registrado: '+e(o.started_at.slice(0,10))+'</p>':'')+(o.completed_at?'<p>Conclusão registrada: '+e(o.completed_at.slice(0,10))+'</p>':'')+
  progress.items.map(i=>'<p>'+e(i.description)+': '+n(i.assigned)+' distribuído / '+n(i.approved)+' aprovado / '+n(i.target)+' '+e(i.unit)+'</p>').join('')+
  (o.status==='issued'?button('sub-order-start',b.id,'Iniciar obra'):o.status==='in_progress'?progress.complete?button('sub-order-finish',b.id,'Concluir obra'):'<p>Conclusão depende da distribuição e aprovação de todos os serviços.</p>':'')+
  (['issued','in_progress'].includes(o.status)&&!agreements.some(a=>a.budget_id===b.id&&!a.cancelled_at)?button('sub-order-cancel',b.id,'Cancelar ordem sem contratos ativos'):'')+'<button type="button" class="outlined-button" data-go="agreements">Contratos e medições</button>':button('sub-order-new',b.id,'Registrar aceite e emitir OS'))+'</article>';
