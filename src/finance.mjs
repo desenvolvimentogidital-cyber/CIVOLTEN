@@ -63,6 +63,24 @@ export function monthSummary(data,month=currentMonth(),today=localToday()){
   openCount:current.filter(e=>!e.paidDate).length
  };
 }
+// Agenda real de obrigações abertas, independente do mês selecionado no relatório.
+export function dueAgenda(data,today=localToday()){
+ if(!validDate(today))throw Error('Data de referência inválida.');
+ const groups={overdue:[],today:[],upcoming:[]},months=new Map(),invalid=[];
+ for(const row of data?.ledger||[]){
+  if(row.paidDate||!['income','expense'].includes(row.kind))continue;
+  if(!validDate(row.dueDate)||amountCents(row)<=0){invalid.push(row);continue;}
+  const group=row.dueDate<today?'overdue':row.dueDate===today?'today':'upcoming';
+  groups[group].push(row);
+  if(group!=='overdue'){
+   const month=row.dueDate.slice(0,7);
+   if(!months.has(month))months.set(month,{month,income:0,expense:0,count:0});
+   const m=months.get(month);m[row.kind]+=amountCents(row);m.count++;
+  }
+ }
+ const summarize=rows=>({rows:rows.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||String(a.id||'').localeCompare(String(b.id||''))),income:rows.filter(x=>x.kind==='income').reduce((s,x)=>s+amountCents(x),0),expense:rows.filter(x=>x.kind==='expense').reduce((s,x)=>s+amountCents(x),0)});
+ return {...Object.fromEntries(Object.entries(groups).map(([k,rows])=>[k,summarize(rows)])),months:[...months.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(x=>({...x,balance:x.income-x.expense})),invalidCount:invalid.length};
+}
 export function reportRows(data,month=currentMonth()){
  const rows=(data.ledger||[]).filter(e=>e.dueDate?.slice(0,7)===month||e.paidDate?.slice(0,7)===month);
  return rows.slice().sort((a,b)=>b.dueDate.localeCompare(a.dueDate));

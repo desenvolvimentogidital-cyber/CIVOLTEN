@@ -1,7 +1,7 @@
 // Telas gerenciais de Financeiro, Faturamento e Relatórios.
 import {brl,summary} from './calc.mjs';
 import {monthSummary,reportRows,expenseCategories,flowMonths,entryStatus,
- amountCents,localToday,currentMonth} from './finance.mjs';
+ amountCents,localToday,currentMonth,dueAgenda} from './finance.mjs';
 import {icon,e} from './views.mjs';
 
 const money=brl;
@@ -37,6 +37,16 @@ const entryList=(items,today=localToday())=>{
    '</div>';
  }).join('')+'</div>';
 };
+export function dueAgendaView(data,today=localToday()){
+ const a=dueAgenda(data,today);
+ const group=(key,label)=>{const g=a[key];return '<details class="fin-report-section"'+(key==='overdue'&&g.rows.length?' open':'')+'><summary><b>'+label+' · '+g.rows.length+'</b></summary><p>A receber: '+money(g.income)+' · A pagar: '+money(g.expense)+'</p>'+(g.rows.length?entryList(g.rows,today):'<p class="fin-helper">Nenhuma conta nesta faixa.</p>')+'</details>';};
+ return '<section class="fin-report-section"><h2>Agenda financeira · todos os períodos</h2><p class="fin-helper">Somente contas ainda em aberto. A agenda não é limitada pelo mês selecionado acima.</p>'+
+ (a.invalidCount?'<p role="alert" class="form-error">Agenda parcial: '+a.invalidCount+' lançamento(s) com data ou valor inválido.</p>':'')+
+ group('overdue','Em atraso')+group('today','Vencem hoje')+group('upcoming','A vencer')+
+ '<details class="fin-report-section"><summary><b>Previsão mensal de contas abertas</b></summary>'+
+ (a.months.length?a.months.map(m=>'<div class="budget-item-totals"><p><b>'+e(labelMonth(m.month))+'</b></p><p>A receber: '+money(m.income)+'</p><p>A pagar: '+money(m.expense)+'</p><p>Diferença prevista: '+money(m.balance)+'</p></div>').join(''):'<p class="fin-helper">Sem vencimentos futuros registrados.</p>')+
+ '<p class="fin-helper">Não inclui atrasados, saldos bancários, custos sem lançamento ou contas já baixadas. Diferença prevista não é lucro nem saldo bancário.</p></details></section>';
+}
 export function financeView(data,month=currentMonth(),filter='all'){
  const s=monthSummary(data,month),today=localToday();
  const entries=reportRows(data,month).filter(x=>filter==='all'||x.kind===filter);
@@ -55,7 +65,7 @@ export function financeView(data,month=currentMonth(),filter='all'){
   '<div class="fin-filters">'+[
    ['all','Todos'],['income','Receitas'],['expense','Despesas']
   ].map(([key,label])=>'<button type="button" data-fin-filter="'+key+'" class="'+(filter===key?'active':'')+'">'+label+'</button>').join('')+'</div>'+
-  entryList(entries,today)+
+  entryList(entries,today)+dueAgendaView(data,today)+
   '<p class="fin-helper">Faturamento aqui é controle gerencial de valores a receber, não emissão de nota fiscal. Datas de recebimento e pagamento determinam o caixa realizado. Custos da empresa e folha são previsões independentes.</p></section>';
 }
 const entryField=(title,name,value='',type='text',required=false)=>

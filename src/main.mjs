@@ -827,16 +827,17 @@ async function saveReversal(form){
 }
 async function markPaid(id){
  if(state.busy||state.cloudError||!state.user)return;
- const item=state.data.ledger.find(x=>x.id===id);
+ const owner=state.user.id,item=state.data.ledger.find(x=>x.id===id);
  if(!item||item.paidDate)return;
  if(!confirm('Confirmar '+(item.kind==='income'?'recebimento':'pagamento')+' de '+item.title+' na data de hoje?'))return;
  state.busy=true;
  try{
   const next={...item,paidDate:localToday()};
   if(/^(SUBMED:|SUBREC:|SUBPAR:)/.test(String(item.reference||''))){
-   const {data,error}=await auth.from('cv_financial_entries_v1').update({paid_date:next.paidDate}).eq('id',item.id).eq('user_id',state.user.id).select('id').single();
+   const {data,error}=await auth.from('cv_financial_entries_v1').update({paid_date:next.paidDate}).eq('id',item.id).eq('user_id',owner).is('paid_date',null).select('id').single();
    if(error||data?.id!==item.id)throw Error(error?.message||'Banco não confirmou pagamento.');
-  }else await putRemote(auth,state.user.id,'ledger',next);
+  }else await putRemote(auth,owner,'ledger',next);
+  if(state.user?.id!==owner)return;
   state.data={...state.data,ledger:state.data.ledger.map(e=>e.id===id?next:e)};
   try{safeSave(localStorage,state.user.id,state.data)}catch{/* cache opcional */}
   render();delayToast('Baixa financeira registrada no Supabase.');

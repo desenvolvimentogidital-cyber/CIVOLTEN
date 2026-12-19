@@ -1,0 +1,3 @@
+# CIVOLTEN 0.15 — Agenda e operação financeira
+
+Agenda global de contas abertas, com atrasadas, vencendo hoje e futuras, ordenadas por data. Previsão mensal inclui hoje e futuros, não inclui atrasados ou baixados. Dados inválidos geram aviso de agenda parcial. Resumo consolidado mostra contas vinculadas em aberto separadamente do caixa realizado. Ordens terceirizadas permitem baixa e consulta/correção de histórico pelo fluxo protegido existente; baixa protegida exige que a conta ainda esteja em aberto no banco e só atualiza o cache da conta autenticada original. Não cria obrigações, não muda o banco nem a assinatura. Homologação: conferir vencimentos de vários meses, baixa e correção pela OS, concorrência entre aparelhos e instalação sobre 0.14.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateEntry,validDate,monthSummary,expenseCategories,flowMonths,reportCsv,entryStatus} from '../src/finance.mjs';
+import {validateEntry,validDate,monthSummary,expenseCategories,flowMonths,reportCsv,entryStatus,dueAgenda} from '../src/finance.mjs';
 const income=(over={})=>({kind:'income',title:'Medição da obra',party:'Cliente',amount:1500,
  dueDate:'2026-11-11',paidDate:null,...over});
 const expense=(over={})=>({kind:'expense',title:'Fornecedor',amount:350,
@@ -58,4 +58,24 @@ test('relatório CSV inclui dias trabalhados e custo diário da equipe',()=>{
  assert.match(csv,/Ana/);
  assert.match(csv,/22/);
  assert.match(csv,/197,63/);
+});
+
+test('agenda separa vencimentos sem incluir baixas nem duplicar atrasados na previsão',()=>{
+ const data={ledger:[
+  income({id:'a',amount:100.01,dueDate:'2026-12-18'}),
+  income({id:'b',amount:200.02,dueDate:'2026-12-19'}),
+  expense({id:'c',amount:75.01,dueDate:'2026-12-19'}),
+  income({id:'d',amount:300.03,dueDate:'2027-01-31'}),
+  expense({id:'e',amount:50.04,dueDate:'2027-01-01'}),
+  income({id:'f',amount:900,dueDate:'2027-01-01',paidDate:'2026-12-18'}),
+  expense({id:'g',amount:5,dueDate:'2027-02-30'})
+ ]};
+ const a=dueAgenda(data,'2026-12-19');
+ assert.equal(a.overdue.income,10001);assert.equal(a.today.income,20002);assert.equal(a.today.expense,7501);
+ assert.deepEqual(a.upcoming.rows.map(x=>x.id),['e','d']);
+ assert.deepEqual(a.months,[{month:'2026-12',income:20002,expense:7501,count:2,balance:12501},{month:'2027-01',income:30003,expense:5004,count:2,balance:24999}]);
+ assert.equal(a.invalidCount,1);assert.equal(data.ledger.length,7);
+});
+test('agenda vazia é válida e data de referência inválida é rejeitada',()=>{
+ const a=dueAgenda({},'2026-12-19');assert.equal(a.overdue.rows.length,0);assert.deepEqual(a.months,[]);assert.throws(()=>dueAgenda({},'2026-02-30'));
 });
