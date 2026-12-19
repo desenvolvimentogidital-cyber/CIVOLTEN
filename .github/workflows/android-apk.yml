@@ -1,10 +1,13 @@
-name: CIVOLTEN Android APK de teste
+name: CIVOLTEN Android APK assinado
 on:
   push:
     branches: ['android/apk-teste']
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: civolten-android-signed
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -25,7 +28,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Preparar Android SDK pré-instalado no runner
+      - name: Exigir chave permanente
+        env:
+          CIVOLTEN_SIGNING_BUNDLE: ${{ secrets.CIVOLTEN_SIGNING_BUNDLE }}
+        run: |
+          if [ -z "$CIVOLTEN_SIGNING_BUNDLE" ]; then
+            echo "::error::Cadastre o secret CIVOLTEN_SIGNING_BUNDLE em Settings > Secrets and variables > Actions. Não será gerado APK com chave temporária."
+            exit 1
+          fi
+          python3 scripts/sign-android.py --check
+      - name: Preparar Android SDK pré-instalado
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)
           test -x "$SDKMANAGER"
@@ -40,33 +52,15 @@ jobs:
           cp -a dist/. android/app/src/main/assets/
           cp assets/icon-192.png android/app/src/main/res/drawable/civolten_icon.png
           test -s android/app/src/main/assets/app.js
-      - name: Compilar APK debug
-        run: gradle -p android --no-daemon assembleDebug
-      - name: Verificar assinatura e pacote
-        run: |
-          APK=android/app/build/outputs/apk/debug/app-debug.apk
-          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          mkdir -p apk
-          cp "$APK" apk/CIVOLTEN-teste.apk
-          sha256sum apk/CIVOLTEN-teste.apk > apk/SHA256.txt
-      - name: Compilar alternativa para instalação paralela
-        run: |
-          gradle -p android --no-daemon -PparallelInstall assembleDebug
-          APK=android/app/build/outputs/apk/debug/app-debug.apk
-          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='br.com.civolten.teste.v10'"
-          mkdir -p apk-paralelo
-          cp "$APK" apk-paralelo/CIVOLTEN-0.10-paralelo.apk
-          sha256sum apk-paralelo/CIVOLTEN-0.10-paralelo.apk > apk-paralelo/SHA256.txt
+      - name: Compilar APK release
+        run: gradle -p android --no-daemon assembleRelease
+      - name: Assinar e verificar identidade permanente
+        env:
+          CIVOLTEN_SIGNING_BUNDLE: ${{ secrets.CIVOLTEN_SIGNING_BUNDLE }}
+        run: python3 scripts/sign-android.py
       - uses: actions/upload-artifact@v4
         with:
-          name: CIVOLTEN-APK-paralelo
-          path: apk-paralelo/
-          if-no-files-found: error
-          retention-days: 30
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CIVOLTEN-APK-teste
+          name: CIVOLTEN-APK
           path: apk/
           if-no-files-found: error
           retention-days: 30
