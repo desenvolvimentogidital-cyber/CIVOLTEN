@@ -1,10 +1,11 @@
 begin;
 alter table public.cv_material_movements_v1 add column if not exists work_order_kind text;
+alter table public.cv_material_movements_v1 add column if not exists work_cost_total numeric(24,8);
 alter table public.cv_material_movements_v1 add constraint cv_mov_order_kind_check check(work_order_kind is null or (work_order_kind in ('standard','subcontract') and work_order_id is not null and movement_type in ('exit','return')));
 create index if not exists cv_mov_order_lookup_idx on public.cv_material_movements_v1(user_id,work_order_kind,work_order_id,material_id);
 create function public.cv_material_work_create_v2(p_request_id uuid,p_material_id uuid,p_type text,p_quantity numeric,p_unit_cost numeric,p_supplier_id uuid,p_work_order_id uuid,p_work_order_kind text,p_reference text,p_notes text)
 returns uuid language plpgsql security definer set search_path='' as $$
-declare uid uuid:=auth.uid(); m public.cv_materials_v1%rowtype; prev public.cv_material_movements_v1%rowtype; delta numeric(14,4); next_stock numeric(14,4); next_avg numeric(14,4); cost numeric(14,4); outstanding numeric; outstanding_cost numeric; order_status text;
+declare uid uuid:=auth.uid(); m public.cv_materials_v1%rowtype; prev public.cv_material_movements_v1%rowtype; delta numeric(14,4); next_stock numeric(14,4); next_avg numeric(14,4); cost numeric(14,4); cost_total numeric(24,8); outstanding numeric; outstanding_cost numeric; order_status text;
 begin
  if uid is null or p_request_id is null or p_work_order_id is null or p_work_order_kind is null or p_work_order_kind not in ('standard','subcontract') or p_type is null or p_type not in ('exit','return') or p_supplier_id is not null then raise exception 'Solicitação inválida';end if;
  if p_quantity is null or p_quantity<=0 or p_quantity>9999999999.9999 or p_quantity<>round(p_quantity,4) then raise exception 'Quantidade inválida';end if;
@@ -25,17 +26,18 @@ begin
  delta:=case when p_type='exit' then -p_quantity else p_quantity end;
  next_stock:=m.stock+delta;
  if next_stock<0 then raise exception 'Estoque insuficiente';end if;
- cost:=m.average_cost;next_avg:=m.average_cost;
+ cost:=m.average_cost;next_avg:=m.average_cost;cost_total:=p_quantity*cost;
  if p_type='return' then
-  select coalesce(-sum(quantity),0),coalesce(-sum(quantity*unit_cost),0) into outstanding,outstanding_cost
+  select coalesce(-sum(quantity),0),coalesce(sum(coalesce(work_cost_total,-quantity*unit_cost)),0) into outstanding,outstanding_cost
   from public.cv_material_movements_v1 where user_id=uid and work_order_id=p_work_order_id and work_order_kind=p_work_order_kind and material_id=m.id;
   if outstanding<p_quantity or outstanding<=0 or outstanding_cost<0 then raise exception 'Devolução superior ao consumo da obra';end if;
   cost:=round(outstanding_cost/outstanding,4);
-  next_avg:=round(((m.stock*m.average_cost)+(delta*cost))/next_stock,4);
+  cost_total:=-case when p_quantity=outstanding then outstanding_cost else round(outstanding_cost*p_quantity/outstanding,8) end;
+  next_avg:=round(((m.stock*m.average_cost)-cost_total)/next_stock,4);
  end if;
  update public.cv_materials_v1 set stock=next_stock,average_cost=next_avg,updated_at=now() where id=m.id and user_id=uid;
- insert into public.cv_material_movements_v1(id,user_id,material_id,movement_type,quantity,unit_cost,work_order_id,work_order_kind,reference,notes)
- values(p_request_id,uid,m.id,p_type,delta,cost,p_work_order_id,p_work_order_kind,left(coalesce(p_reference,''),100),left(coalesce(p_notes,''),1000));
+ insert into public.cv_material_movements_v1(id,user_id,material_id,movement_type,quantity,unit_cost,work_order_id,work_order_kind,work_cost_total,reference,notes)
+ values(p_request_id,uid,m.id,p_type,delta,cost,p_work_order_id,p_work_order_kind,cost_total,left(coalesce(p_reference,''),100),left(coalesce(p_notes,''),1000));
  return p_request_id;
 end $$;
 revoke all on function public.cv_material_work_create_v2(uuid,uuid,text,numeric,numeric,uuid,uuid,text,text,text) from public,anon,authenticated;

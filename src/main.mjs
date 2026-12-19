@@ -763,7 +763,7 @@ async function saveMaterialMovement(form){
   const material=state.data.materials.find(x=>x.id===form.dataset.materialId);
   const input=Object.fromEntries(new FormData(form));
   const movement=validateMovement({...input,workOrderId:ed.work?.id,workOrderKind:ed.work?.kind},material);
-  if(ed.sent&&JSON.stringify(ed.sent)!==JSON.stringify(input))throw Error('Confira o histórico antes de modificar uma solicitação já enviada.');
+  if(ed.sent&&(!ed.work||JSON.stringify(ed.sent)!==JSON.stringify(input)))throw Error('Confira o histórico e atualize o estoque antes de reenviar uma solicitação anterior.');
   ed.sent=input;
   await createMaterialMovementRemote(auth,owner,{...movement,requestId:ed.requestId});
   const inventory=await fetchInventoryRemote(auth,owner);

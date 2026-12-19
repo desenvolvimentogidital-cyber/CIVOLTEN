@@ -48,3 +48,9 @@ test('vínculo permite só saída ou devolução',()=>{
  assert.throws(()=>validateMovement({type:'purchase',quantity:2,unitCost:5,...work},material),/obra válida/);
  assert.throws(()=>validateMovement({type:'exit',quantity:1.00001,...work},material),/quatro/);
 });
+
+test('devolução total zera o custo mesmo quando o custo unitário médio foi arredondado',()=>{
+ const id='obra',base={materialId:'m',workOrderId:id,workOrderKind:'standard'};
+ const rows=[{...base,type:'exit',quantity:-1,unitCost:1,workCostTotal:'1.00000000'},{...base,type:'exit',quantity:-2,unitCost:1.0001,workCostTotal:'2.00020000'},{...base,type:'return',quantity:3,unitCost:1.0001,workCostTotal:'-3.00020000'}];
+ const r=workMaterialSummary(rows,id);assert.equal(r.costCents,0);assert.equal(r.items[0].quantity,0);assert.equal(r.invalidCount,0);
+});

@@ -21,7 +21,7 @@ export const TABLES={
 const normalize=(k,row)=>{
  if(k==='materials')return {id:row.id,name:row.name,category:row.category||'',unit:row.unit,minStock:Number(row.min_stock||0),stock:Number(row.stock||0),averageCost:Number(row.average_cost||0),active:row.active!==false,createdAt:row.created_at};
  if(k==='suppliers')return {id:row.id,name:row.name,document:row.document||'',phone:row.phone||'',email:row.email||'',notes:row.notes||'',createdAt:row.created_at};
- if(k==='materialMovements')return {id:row.id,materialId:row.material_id,supplierId:row.supplier_id||null,type:row.movement_type,quantity:Number(row.quantity),unitCost:row.unit_cost===null?null:Number(row.unit_cost),workOrderId:row.work_order_id||null,workOrderKind:row.work_order_kind||null,reference:row.reference||'',notes:row.notes||'',createdAt:row.created_at};
+ if(k==='materialMovements')return {id:row.id,materialId:row.material_id,supplierId:row.supplier_id||null,type:row.movement_type,quantity:Number(row.quantity),unitCost:row.unit_cost===null?null:Number(row.unit_cost),workOrderId:row.work_order_id||null,workOrderKind:row.work_order_kind||null,workCostTotal:row.work_cost_total==null?null:String(row.work_cost_total),reference:row.reference||'',notes:row.notes||'',createdAt:row.created_at};
  if(k==='fieldProgress')return {id:row.id,workOrderId:row.work_order_id,itemId:row.item_id,
   status:row.status,executedQuantity:Number(row.executed_quantity),
   employeeId:row.employee_id||null,observedOn:row.observed_on,

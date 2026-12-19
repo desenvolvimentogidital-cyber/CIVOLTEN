@@ -79,7 +79,9 @@ export function workMaterialSummary(movements=[],id,kind='standard'){
  for(const x of rows){
   const q=Number(x.quantity),c=Number(x.unitCost);
   if(!Number.isSafeInteger(Math.round(q*10000))||!Number.isSafeInteger(Math.round(c*10000))||x.unitCost==null||c<0||!((x.type==='exit'&&q<0)||(x.type==='return'&&q>0))){invalidCount++;continue;}
-  const quantity=BigInt(Math.round(q*10000)),cost=BigInt(Math.round(c*10000)),value=-quantity*cost;
+  const quantity=BigInt(Math.round(q*10000)),cost=BigInt(Math.round(c*10000));
+  let value=-quantity*cost;
+  if(x.workCostTotal!=null){const raw=String(x.workCostTotal),match=/^(-?)(\d+)(?:\.(\d{1,8}))?$/.exec(raw);if(!match){invalidCount++;continue;}value=(match[1]?-1n:1n)*(BigInt(match[2])*100000000n+BigInt((match[3]||'').padEnd(8,'0')));if((q<0&&value<0n)||(q>0&&value>0n)){invalidCount++;continue;}}
   total+=value;
   const row=items.get(x.materialId)||{materialId:x.materialId,quantity:0n,value:0n};
   row.quantity-=quantity;row.value+=value;items.set(x.materialId,row);
