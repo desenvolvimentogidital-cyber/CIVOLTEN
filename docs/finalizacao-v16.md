@@ -21,3 +21,6 @@ Validação 50554406128 aprovada: suíte Node, build web, testes PostgreSQL de e
 4. Abrir a mesma conta em segundo aparelho, atualizar dados e conferir sincronização; testar perda de conexão, reenvio e retorno ao app.
 5. Conferir o formulário real do site e link de proposta com autorização e dados de teste; revisar permissões, notificações, PDF/compartilhamento e telas no Android. Não emitir NFS-e real durante teste.
 6. Registrar evidências, corrigir falhas e somente então promover a versão 1.0. Não publicar automaticamente na loja.
+
+## Fechamento 1.0
+Proprietário confirmou execução dos testes no aparelho com sucesso, incluindo orçamento/PDF, contratos/OS, produção, estoque e financeiro. A confirmação geral não traz evidência específica separada de segundo aparelho. Issue #77 registra homologação e exclusões. Fora do escopo: proteção de senhas vazadas do plano Pro e emissão oficial NFS-e. Correções finais: largura da coluna Quantidade, compactação da folha de condições para assinaturas e aviso de escopo de mão de obra junto a descrições conflitantes; não altera preços nem descrições salvas. Versão candidata 1.0 (versionCode 17), mesmo pacote/assinatura. Exigir aprovação dos testes e conferência visual do PDF antes de declarar lançamento concluído.

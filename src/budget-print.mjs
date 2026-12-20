@@ -5,7 +5,7 @@ import {brl} from './calc.mjs';
 import {priceBudget,validateCommercial} from './budget.mjs';
 import {e,icon} from './views.mjs';
 import {proposalResponseUrl} from './proposal-link.mjs';
-import {proposalReference} from './budget-document-guard.mjs';
+import {proposalReference,laborOnlyScopeWarnings} from './budget-document-guard.mjs';
 
 const logo='/assets/civolten-logo.png';
 const mark='/assets/civolten-simbolo.png';
@@ -94,17 +94,18 @@ const cover=(b,no,total,ref,demo)=>
  '<div>'+icon('building',19)+' Construção civil</div>'+
  '<div>'+icon('clipboard',19)+' Projetos técnicos</div>'+
  '<div>'+icon('check',19)+' Consultoria e execução</div></div>';
-const services=(rows,index,count,ref)=>
+const services=(rows,index,count,ref,laborScopeNote=false)=>
  '<div class="proposal-section-heading"><h1>Descrição dos serviços</h1>'+
  '<p>Escopo previsto para execução conforme o orçamento informado.</p></div>'+
  '<div class="proposal-services-table-wrap"><table class="proposal-services-table">'+
- '<colgroup><col style="width:73%"><col style="width:13%"><col style="width:14%"></colgroup>'+
+ '<colgroup><col style="width:70%"><col style="width:13%"><col style="width:17%"></colgroup>'+
  '<thead><tr><th>Descrição do serviço</th><th>Unidade</th><th>Quantidade</th></tr></thead><tbody>'+
  rows.map(r=>'<tr><td>'+e(r.description)+'</td><td>'+e(r.unit)+'</td>'+
  '<td>'+e(Number(r.quantity).toLocaleString('pt-BR',{maximumFractionDigits:3}))+'</td></tr>').join('')+
  '</tbody></table></div>'+
  '<div class="proposal-services-caption"><span>'+icon('check',16)+
  ' Descrições e quantitativos</span><span>Relação '+index+' de '+count+'</span></div>'+
+ (laborScopeNote?'<p class="proposal-service-scope-note">Escopo contratado: exclusivamente mão de obra. Referências a fornecimento nas descrições técnicas não incluem materiais no preço; consulte as condições comerciais.</p>':'')+
  '<div class="proposal-services-watermark-note">CIVOLTEN · ELÉTRICA E CONSTRUÇÃO CIVIL</div>';
 const card=(symbol,label,value)=>'<div class="proposal-term">'+
  '<span class="proposal-term-icon">'+icon(symbol,21)+'</span>'+
@@ -152,7 +153,7 @@ export function printableBudget(b,invite=null){
  const total=groups.length+2,ref=proposalReference(b),demo=false;
  const pages=[page('proposal-cover',1,total,ref,demo,cover(b,1,total,ref,demo))];
  groups.forEach((chunk,i)=>pages.push(page('proposal-services',i+2,total,ref,demo,
-  services(chunk,i+1,groups.length,ref),'PROPOSTA COMERCIAL · SERVIÇOS')));
+  services(chunk,i+1,groups.length,ref,laborOnlyScopeWarnings({commercial:c,items:chunk}).length>0),'PROPOSTA COMERCIAL · SERVIÇOS')));
  pages.push(page('proposal-conditions',total,total,ref,demo,conditions(b,priced,c,invite),
   'INVESTIMENTO E CONDIÇÕES COMERCIAIS'));
  return '<div class="budget-print budget-pdf-v5" role="document" aria-label="Proposta CIVOLTEN Signature para impressão">'+

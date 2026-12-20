@@ -103,3 +103,13 @@ test('não gera PDF com preços ainda indisponíveis',()=>{
 test('propostas antigas sem revisao nao geram PDF comercial',()=>{
  assert.equal(printableBudget(budget({demo:true})),'');
 });
+
+test('proposta de mão de obra reforça exclusão de materiais junto ao item sem modificar descrição nem valores',()=>{
+ const b=budget({commercial:{laborOnly:true},items:[{...real('DEMO-E01','a'),description:'FORNECIMENTO E INSTALAÇÃO DE PAREDE DRYWALL',quantity:150}]});
+ const before=JSON.stringify(b),html=printableBudget(b);
+ assert.match(html,/FORNECIMENTO E INSTALAÇÃO DE PAREDE DRYWALL/);
+ assert.match(html,/Escopo contratado: exclusivamente mão de obra/);
+ assert.match(html,/width:17%/);
+ assert.equal(JSON.stringify(b),before);
+ assert.doesNotMatch(printableBudget({...b,commercial:{laborOnly:false}}),/Escopo contratado: exclusivamente mão de obra/);
+});
