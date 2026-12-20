@@ -1,5 +1,6 @@
 import {installVoiceFields} from './voice-fields.mjs';
 import {sectors,newRoutes,readMode,writeMode} from './navigation.mjs';
+import {selectedSection} from './task-sections.mjs';
 import {essentialHome,groupedMenu,sectorView} from './navigation-ui.mjs';
 import {auditBudgetFinancials,auditWorkBilling,auditMonthlyCosts} from './financial-audit.mjs';
 import {createClient} from '@supabase/supabase-js';
@@ -75,7 +76,7 @@ const mount=document.getElementById('app');
 const modal=document.getElementById('editor-dialog');
 const toastNode=document.getElementById('toast');
 const state={
- user:null,data:fresh(),view:'home',displayMode:'essential',costTab:'fixed',finMonth:currentMonth(),finFilter:'all',quoteHours:'8',quoteExtra:'0',authMode:recoveryToken?'newpass':'login',
+ user:null,data:fresh(),view:'home',displayMode:'essential',budgetSection:'details',workSection:'summary',subSection:'summary',subBudgetId:null,costTab:'fixed',finMonth:currentMonth(),finFilter:'all',quoteHours:'8',quoteExtra:'0',authMode:recoveryToken?'newpass':'login',
  cloudError:null,budgetDraft:null,budgetError:'',workId:null,replyId:null,replyFilter:'all',replySearch:'',siteLeads:[],siteLeadsInitialized:false,siteLeadsLoading:false,siteLeadsError:'',pushState:'inactive',pushBusy:false,fieldFilter:'all',fieldSearch:'',catalogCategory:'all',catalogBack:'budgets',catalogImport:null,catalogSearch:'',budgetCatalogSearch:'',
  authBusy:false,authError:'',busy:false,editor:null,toastTimer:null,
  individualClients:[],nfseDraft:null,nfseStep:1,nfseId:null,nfseDrafts:[],nfseClients:[],nfseLoaded:false,nfseLoading:false,nfseSaving:false,nfseLookup:false,nfseNotice:'',
@@ -112,7 +113,7 @@ function render(){
  else if(state.view==='subcontracts')html=subcontractView(state.data.company);
  else if(state.view==='contractors')html=contractorsView(state.contractorsOwner===state.user.id?state.contractors:[],state.contractorsLoading,state.contractorsError);
  else if(state.view==='profitability')html=profitabilityView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.cashLinks:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.data);
- else if(state.view==='sub-orders')html=subcontractOrdersView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.agreementsLoading,state.agreementsError,state.data.ledger,state.cashLinks,state.data);
+ else if(state.view==='sub-orders')html=subcontractOrdersView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.agreementsLoading,state.agreementsError,state.data.ledger,state.cashLinks,state.data,state.subBudgetId,state.subSection);
  else if(state.view==='agreements')html=agreementsView(state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsOwner===state.user.id?state.subOrders:[]);
  else if(state.view==='budgets')html=budgetsView(state.data,state.displayMode);
  else if(state.view==='clients')html=clientsView([...state.nfseClients,...state.individualClients],state.nfseNotice);
@@ -121,10 +122,10 @@ function render(){
  else if(state.view==='inbox')html=responseInboxView(state.data,state.replyFilter,state.replySearch);
  else if(state.view==='inbox-detail')html=responseDetailView(state.data,state.replyId);
  else if(state.view==='works')html=worksView(state.data);
- else if(state.view==='work-detail')html=workDetailView(state.data,state.workId);
+ else if(state.view==='work-detail')html=workDetailView(state.data,state.workId,state.workSection);
  else if(state.view==='field-progress')html=fieldProgressView(state.data,state.workId,state.fieldFilter,state.fieldSearch);
  else if(state.view==='catalog')html=catalogView(state.data,state.catalogCategory,state.catalogBack,state.catalogImport,state.catalogSearch);
- else if(state.view==='budget-edit')html=budgetEditorView(state.data,state.budgetDraft,state.budgetError,state.budgetCatalogSearch,[...state.nfseClients,...state.individualClients]);
+ else if(state.view==='budget-edit')html=budgetEditorView(state.data,state.budgetDraft,state.budgetError,state.budgetCatalogSearch,[...state.nfseClients,...state.individualClients],state.budgetSection);
  else html=moreView(state.user,state.data,newSiteLeadCount(state.siteLeads),state.pushState,state.pushBusy);
  mount.innerHTML=shell(state.view,html,newSiteLeadCount(state.siteLeads));
  // Orçamentos com link já enviado ou obra aprovada são somente leitura.
@@ -263,7 +264,8 @@ function go(view){
  }
  if(view==='catalog')state.catalogBack=state.view==='budget-edit'?'budget-edit':'budgets';
  if(view==='budgets'){state.budgetDraft=null;state.budgetError='';}
- if(view==='works')state.workId=null;
+ if(view==='works'){state.workId=null;state.workSection='summary';}
+ if(view==='sub-orders'&&state.view!=='sub-orders'){state.subBudgetId=null;state.subSection='summary';}
  if(view==='inbox')state.replyId=null;
  state.view=view;render();
  if(view==='contractors')void refreshContractors();
@@ -869,7 +871,7 @@ async function markPaid(id){
 }
 
 function newBudget(){
- state.budgetCatalogSearch='';
+ state.budgetSection='details';state.budgetCatalogSearch='';
  if(state.cloudError){delayToast('Banco indisponível: não será criado rascunho offline.');return;}
  state.budgetDraft={id:null,title:'Proposta CIVOLTEN',customer:'',
   project:'',location:'',expiresOn:'',notes:'',items:[],
@@ -878,6 +880,7 @@ function newBudget(){
  state.budgetError='';go('budget-edit');
 }
 function cloneBudget(id){
+ state.budgetSection='details';
  const original=state.data.budgets.find(x=>x.id===id);
  if(!original)return;
  const next=structuredClone(original);
@@ -896,7 +899,7 @@ function cloneBudget(id){
  delayToast('Cópia de mão de obra criada. Confira HH, escopo e valores antes de salvar.');
 }
 function openBudget(id){
- state.budgetCatalogSearch='';
+ state.budgetSection='details';state.budgetCatalogSearch='';
  const found=state.data.budgets.find(x=>x.id===id);
  if(!found)return;
  state.budgetDraft=structuredClone(found);
@@ -1339,7 +1342,7 @@ async function printBudget(){
 function openWork(id){
  const work=state.data.works?.find(w=>w.id===id);
  if(!work)return delayToast('Ordem de serviço não encontrada. Sincronize a conta.');
- state.workId=id;go('work-detail');
+ state.workId=id;state.workSection='summary';go('work-detail');
 }
 function workCurrent(){
  return state.data.works?.find(w=>w.id===state.workId)||null;
@@ -1557,7 +1560,7 @@ async function saveWorkForm(form){
    if(!budget)throw Error('Orçamento original não encontrado.');
    const order=createWorkOrder(budget,input,crypto.randomUUID());
    await putRemote(auth,state.user.id,'works',order);
-   state.workId=order.id;state.view='work-detail';
+   state.workId=order.id;state.workSection='summary';state.view='work-detail';
   }else if(kind==='work-log'){
    if(!work)throw Error('Obra não encontrada.');
    const log=createWorkLog(work,input,state.data.employees,crypto.randomUUID());
@@ -2010,6 +2013,15 @@ mount.addEventListener('click',async event=>{
  if(b.dataset.finFilter){state.finFilter=b.dataset.finFilter;render();return;}
  if(b.dataset.themeChoice){await chooseTheme(b.dataset.themeChoice);return;}
  const action=b.dataset.action;
+ if(action==='task-section'){
+  if(state.view==='budget-edit')state.budgetSection=selectedSection('budget',b.dataset.section);
+  else if(state.view==='work-detail')state.workSection=selectedSection('work',b.dataset.section);
+  else if(state.view==='sub-orders'&&state.subBudgetId)state.subSection=selectedSection('sub',b.dataset.section);
+  else return;
+  render();mount.querySelector('.cv11-task-menu')?.scrollIntoView({block:'start'});return;
+ }
+ if(action==='sub-order-open'&&state.view==='sub-orders'){state.subBudgetId=b.dataset.id;state.subSection='summary';render();window.scrollTo(0,0);return;}
+ if(action==='sub-order-list'&&state.view==='sub-orders'){state.subBudgetId=null;state.subSection='summary';render();window.scrollTo(0,0);return;}
  if(action==='interface-mode'){if(state.user){state.displayMode=writeMode(localStorage,state.user.id,b.dataset.mode);render();}return;}
  if(action==='production-new'){openProduction(b.dataset.id);return;}
  if(action==='production-approve'){openProduction(b.dataset.id,'approved');return;}

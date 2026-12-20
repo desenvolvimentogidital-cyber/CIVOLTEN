@@ -5,6 +5,7 @@ import {localToday} from './finance.mjs';
 import {workProgress,statusLabel,measuredStatus,numberBR,billingReference,canComplete,roleMatch} from './operations.mjs';
 import {fieldSummary} from './field-progress.mjs';
 import {workMaterialsPanel} from './materials-ui.mjs';
+import {selectedSection,taskMenu,taskPanel} from './task-sections.mjs';
 const money=n=>brl(Number(n)||0);
 const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.slice(8)+'/'+v.slice(5,7)+'/'+v.slice(0,4):'—';
 const head=(title,back='works')=>'<div class="page-heading"><button class="small-square" data-go="'+back+'" type="button" aria-label="Voltar">'+
@@ -45,7 +46,8 @@ export function worksView(data){
  '<div class="fin-link-row"><button type="button" data-go="budgets">Abrir orçamentos '+icon('chevron',17)+'</button></div>'+
  '<p class="fin-helper">O registro do aceite não é uma assinatura eletrônica. Guarde o contrato ou autorização do cliente também nos seus arquivos.</p></section>';
 }
-export function workDetailView(data,id){
+export function workDetailView(data,id,section='summary'){
+ const active=selectedSection('work',section),panel=key=>taskPanel(key,active);
  const w=(data.works||[]).find(x=>x.id===id);
  if(!w)return '<section class="fin-screen">'+head('Obra não encontrada')+'<p class="fin-empty">Sincronize os registros.</p></section>';
  const logs=(data.workLogs||[]).filter(x=>x.workOrderId===id).sort((a,b)=>b.workDate.localeCompare(a.workDate));
@@ -61,36 +63,28 @@ export function workDetailView(data,id){
  return '<section class="fin-screen work-screen">'+head('Execução da obra')+
  '<div class="work-header"><span>'+e(w.contractRef)+' · '+e(statusLabel[w.status]||w.status)+'</span>'+
  '<h2>'+e(w.project||w.customer)+'</h2><p>'+e(w.customer)+'</p>'+
- '<small>Aceite: '+date(w.approvedOn)+' · Referência: '+e(w.acceptanceRef)+'</small></div>'+
+ '</div>'+taskMenu('work',active)+panel('summary')+
+ '<p class="fin-helper">Aceite: '+date(w.approvedOn)+' · Referência: '+e(w.acceptanceRef)+'</p>'+
  '<div class="work-kpis">'+metric('Valor contratado',money(progress.contractCents))+
  metric('Medição aprovada',money(progress.approvedCents))+
- metric('Saldo a medir',money(progress.balanceCents))+
- metric('Recebido',money(income))+
- metric('HH planejadas',numberBR(progress.plannedHH))+
- metric('HH realizadas',numberBR(progress.actualHH))+
- metric('Custo gerencial das HH reais',money(progress.actualCostCents))+'</div>'+
- '<p class="fin-helper">Custo realizado estimado = HH apontadas × custo por HH da proposta aprovada. Despesas extras e mudanças salariais não são lançadas automaticamente.</p>'+
+ metric('Saldo a medir',money(progress.balanceCents))+'</div>'+
  '<div class="work-progress"><div style="width:'+Math.max(0,Math.min(100,progress.percent))+'%"></div></div>'+
  '<p class="fin-helper">'+numberBR(progress.percent)+'% do valor contratado aprovado em medições. Medições em conferência não são faturadas.</p>'+
  '<div class="work-actions">'+
  (w.status==='approved'?button('work-start','Iniciar execução','check')+
  button('work-cancel','Cancelar OS não iniciada','trash'):'')+
  (w.status==='cancelled'?button('work-delete','Excluir OS cancelada sem registros','trash'):'')+
- (w.status==='in_progress'?button('work-log-new','Apontar horas trabalhadas','clock')+
-  button('work-measure-new','Registrar medição','clipboard')+
-  button('work-complete','Concluir obra','check',
+ (w.status==='in_progress'?button('work-complete','Concluir obra','check',
    (canComplete(w,logs,measures)?'':'disabled title="Conclua as medições e registre as horas reais"')):'')+
- button('work-export','Exportar relatório CSV','file')+
- button('work-contract-print','Visualizar / PDF da OS','file')+
- button('work-schedule-print','Cronograma para campo / PDF','calendar')+
- button('work-field-open','Acompanhamento digital do cronograma','clipboard')+'</div>'+
+ '</div>'+
+ (w.status==='approved'?'<p class="fin-helper">Após conferir o aceite, inicie a obra para registrar a equipe, horas e medições.</p>':'')+'</div>'+panel('field')+
  '<div class="work-field-summary"><strong>Avanço físico no campo: '+numberBR(physical.percentage)+'%</strong>'+
  '<p>'+physical.done+' de '+physical.total+' serviço(s) concluído(s), '+
   physical.active+' em execução e '+physical.blocked+' paralisado(s).</p>'+
  '<div class="field-progress-bar"><span style="width:'+Math.min(100,Math.max(0,physical.percentage))+'%"></span></div>'+
  '<small>Separado dos '+numberBR(progress.percent)+'% aprovados em medições.</small></div>'+
- (w.status==='approved'?'<p class="fin-helper">Após conferir o aceite, inicie a obra para registrar a equipe, horas e medições.</p>':'')+
- workMaterialsPanel(data,w.id,'standard',w.status==='in_progress')+
+ button('work-field-open','Acompanhamento digital do cronograma','clipboard')+'</div>'+panel('materials')+
+ workMaterialsPanel(data,w.id,'standard',w.status==='in_progress')+'</div>'+panel('services')+
  '<div class="fin-section-title"><h2>Serviços contratados</h2></div>'+
  '<div class="work-lines">'+progress.items.map(x=>{
  const roles=(x.roles||[]).map(r=>r.role).join(', ');
@@ -99,8 +93,8 @@ export function workDetailView(data,id){
  (roles?' · Funções: '+e(roles):'')+'</small>'+
  '<span>'+numberBR(x.measuredQty)+' medidos e aprovados · '+numberBR(x.remaining)+' disponíveis para novas medições</span>'+
  '<span>HH realizadas: '+numberBR(x.hours)+' · Medido: '+money(x.measuredCents)+'</span></div>';
- }).join('')+'</div>'+
- '<div class="fin-section-title"><h2>Medições ('+measures.length+')</h2></div>'+
+ }).join('')+'</div></div>'+panel('measurements')+
+ '<div class="fin-section-title"><h2>Medições ('+measures.length+')</h2></div>'+(w.status==='in_progress'?button('work-measure-new','Registrar medição','clipboard'):'')+
  (measures.length?'<div class="work-lines">'+measures.map(m=>{
  const x=progress.items.find(z=>z.id===m.itemId);
  const billed=data.ledger.find(l=>l.reference===billingReference(m));
@@ -113,7 +107,8 @@ export function workDetailView(data,id){
  '</div>';
  }).join('')+'</div>':'<p class="fin-empty">Nenhuma medição registrada.</p>')+
  (due.length?'<p class="fin-helper">'+due.length+' medição(ões) aprovadas ainda sem lançamento no Financeiro.</p>':'')+
- '<div class="fin-section-title"><h2>Apontamentos de horas ('+logs.length+')</h2></div>'+
+ '</div>'+panel('hours')+'<div class="work-kpis">'+metric('HH planejadas',numberBR(progress.plannedHH))+metric('HH realizadas',numberBR(progress.actualHH))+'</div>'+
+ '<div class="fin-section-title"><h2>Apontamentos de horas ('+logs.length+')</h2></div>'+(w.status==='in_progress'?button('work-log-new','Apontar horas trabalhadas','clock'):'')+
  (logs.length?'<div class="work-lines">'+logs.map(l=>{
  const employee=data.employees.find(x=>x.id===l.employeeId);
  const item=progress.items.find(x=>x.id===l.itemId);
@@ -123,8 +118,10 @@ export function workDetailView(data,id){
  (w.status==='in_progress'?button('work-log-delete','Excluir apontamento incorreto','trash',
   'data-id="'+e(l.id)+'"'):'')+'</div>';
  }).join('')+'</div>':'<p class="fin-empty">Nenhuma hora real apontada.</p>')+
- '<div class="fin-link-row"><button type="button" data-go="finance">Abrir Financeiro '+icon('chevron',17)+'</button></div>'+
- '<p class="fin-helper">Medição e contas a receber são controles gerenciais. A nota fiscal oficial, os documentos assinados e as obrigações legais continuam externos ao sistema.</p></section>';
+ '</div>'+panel('finance')+'<div class="work-kpis">'+metric('Valor contratado',money(progress.contractCents))+metric('Recebido',money(income))+metric('Medição aprovada',money(progress.approvedCents))+metric('Custo gerencial das HH reais',money(progress.actualCostCents))+'</div>'+
+ '<p class="fin-helper">Custo realizado estimado = HH apontadas × custo por HH da proposta aprovada. Despesas extras e mudanças salariais não são lançadas automaticamente.</p>'+
+ '<div class="fin-link-row"><button type="button" data-go="finance-hub">Abrir Financeiro '+icon('chevron',17)+'</button></div>'+
+ '<p class="fin-helper">Medição e contas a receber são controles gerenciais. A nota fiscal oficial, os documentos assinados e as obrigações legais continuam externos ao sistema.</p></div>'+panel('documents')+button('work-export','Exportar relatório CSV','file')+button('work-contract-print','Visualizar / PDF da OS','file')+button('work-schedule-print','Cronograma para campo / PDF','calendar')+'</div></section>';
 }
 export function workApprovalDialog(budget,invitation=null){
  const accepted=invitation?.status==='accepted';

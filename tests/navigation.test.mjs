@@ -23,3 +23,16 @@ test('todos os setores e ferramentas permanecem acessíveis no modo essencial',(
 test('financeiro separado por tarefa e orçamentos sem indicadores operacionais no essencial',()=>{
  const d=fresh();assert.match(financeView(d,undefined,undefined,'finance-income'),/Contas a receber/);assert.doesNotMatch(financeView(d,undefined,undefined,'finance-income'),/data-action="new-expense"/);assert.match(financeView(d,undefined,undefined,'finance-expense'),/data-action="new-expense"/);assert.match(financeView(d,undefined,undefined,'finance-agenda'),/Agenda financeira/);assert.doesNotMatch(budgetsView(d,'essential'),/budget-dashboard-metrics/);assert.match(budgetsView(d,'complete'),/budget-dashboard-metrics/);
 });
+
+import {taskMenu,taskPanel,selectedSection} from '../src/task-sections.mjs';
+import {budgetEditorView} from '../src/budget-ui.mjs';
+import {subcontractOrdersView} from '../src/subcontract-orders-ui.mjs';
+test('seções por tarefa mantêm campos e ações disponíveis sem sobrecarregar a tela',()=>{
+ assert.equal(selectedSection('budget','invalid'),'details');assert.match(taskMenu('work','materials'),/data-section="materials" aria-pressed="true"/);assert.match(taskPanel('finance','summary'),/ hidden>/);
+ const d=fresh(),draft={id:null,title:'Teste',customer:'Cliente',items:[],demo:false,commercial:{laborOnly:true},pricing:null};
+ const h=budgetEditorView(d,draft,'','',[],'services');assert.match(h,/data-task-panel="services">/);assert.match(h,/data-task-panel="details" hidden>/);assert.match(h,/name="customer"/);assert.match(h,/data-task-panel="documents" hidden>/);assert.match(h,/data-action="budget-print"/);
+});
+test('obras terceirizadas abrem primeiro a lista e não expõem todas as operações simultaneamente',()=>{
+ const b={id:'x',project:'Obra piloto',customer:'Cliente',demo:false,commercial:{laborOnly:true},pricing:{mode:'subcontract'}};
+ const html=subcontractOrdersView([b],[],[],[]);assert.match(html,/data-action="sub-order-open" data-id="x"/);assert.doesNotMatch(html,/data-action="sub-order-new"/);
+});

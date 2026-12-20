@@ -9,6 +9,7 @@ import {schedulePlan} from './budget-schedule.mjs';
 import {unreadReplies} from './proposal-inbox.mjs';
 import {proposalResponseLabel} from './proposal-link.mjs';
 import {laborOnlyScopeWarnings,proposalReference} from './budget-document-guard.mjs';
+import {selectedSection,taskMenu,taskPanel} from './task-sections.mjs';
 const money=brl;
 const dateBR=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.slice(8,10)+'/'+v.slice(5,7)+'/'+v.slice(0,4):'Não definida';
 const header=(text,back)=>'<div class="page-heading"><button type="button" class="small-square" data-go="'+back+'" aria-label="Voltar">'+
@@ -288,7 +289,8 @@ export function budgetCatalogResults(records,search=''){
    '<span class="budget-catalog-row-plus" aria-hidden="true">'+icon('plus',19)+'</span>'+
   '</button>').join('')+'</div>';
 }
-export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
+export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[],section='details'){
+ const active=selectedSection('budget',section),panel=key=>taskPanel(key,active);
  if(!draft)return budgetsView(data);
  const laborOnly=draft.commercial?.laborOnly===true;
  const subcontract=draft.pricing?.mode==='subcontract';
@@ -302,7 +304,7 @@ export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
  return '<section class="fin-screen budget-screen budget-editor">'+header('Montar orçamento','budgets')+
  status(draft)+
 (locked?'<p class="fin-helper budget-labor-scope"><b>Proposta enviada ou aprovada e congelada.</b> Os valores e condições não podem ser alterados. É possível excluir o orçamento com confirmação, sem apagar o histórico de aceite, obra e financeiro.</p>':'')+
- '<form id="budget-form" class="budget-form" novalidate>'+
+ taskMenu('budget',active)+'<form id="budget-form" class="budget-form" novalidate'+(active==='documents'?' hidden':'')+'>'+panel('details')+
  '<div class="budget-editor-head"><span>Rascunho · '+(draft.id?'edição':'novo')+'</span>'+
  '<p>Ao salvar, o orçamento fica privado na sua conta. Os itens e custos não alteram Financeiro, contratos ou estoque.</p></div>'+
  field('Título do orçamento','title',draft.title,'text','maxlength="180" required')+
@@ -315,7 +317,7 @@ export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
  '<p class="fin-helper">'+(subcontract?'Empreitada por produção — sem folha própria.':'Equipe própria — por HH ou dias.')+'</p>'+
  (!locked&&draft.items.length===0?'<button type="button" class="outlined-button" data-action="budget-switch-mode">'+(subcontract?'Usar equipe própria':'Usar equipe terceirizada')+'</button>':'')+
  (subcontract?field('Imposto efetivo estimado (%)','subcontractTax',draft.pricing.taxPct,'number','max="80" required')+field('Margem sobre venda (%)','subcontractMargin',draft.pricing.marginPct,'number','max="80" required'):'')+
- '<div class="budget-section-heading"><h2>Condições comerciais</h2></div>'+ 
+ '</div>'+panel('terms')+'<div class="budget-section-heading"><h2>Condições comerciais</h2></div>'+ 
  '<p class="fin-helper">São exibidas somente na última página da proposta. Preencha condições reais; campos vazios serão marcados como a definir, sem inventar prazos ou garantias.</p>'+ 
  '<label class="modal-field"><span>Fornecimento previsto</span><select name="laborOnly" data-budget-field="laborOnly">'+
  '<option value="true"'+(draft.commercial?.laborOnly===true?' selected':'')+'>Somente mão de obra · materiais por conta do cliente</option>'+
@@ -329,7 +331,7 @@ export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
  textarea('Escopo e exclusões','scopeNotes',draft.commercial?.scopeNotes||'')+
  field('Contato comercial da empresa (opcional)','companyContact',draft.commercial?.companyContact||'','text','maxlength="200"')+
  field('CNPJ ou identificação da empresa (opcional)','companyDocument',draft.commercial?.companyDocument||'','text','maxlength="40"')+
- '<div class="budget-section-heading"><h2>Serviços</h2><span>'+draft.items.length+' item(ns)</span></div>'+
+ '</div>'+panel('services')+'<div class="budget-section-heading"><h2>Serviços</h2><span>'+draft.items.length+' item(ns)</span></div>'+
  (scopeWarnings.length?'<p class="fin-helper budget-audit-note" role="status"><strong>Conferir escopo:</strong> esta é uma proposta somente de mão de obra, mas os serviços '+scopeWarnings.map(x=>'<b>'+e(x)+'</b>').join(', ')+' parecem incluir fornecimento/compra/locação. Revise a descrição ou confirme que os materiais são do contratante antes de imprimir.</p>':'')+
  (laborOnly?'<p class="fin-helper budget-labor-scope"><b>Somente mão de obra:</b> '+(subcontract?'preços calculados por produção terceirizada.':'preços calculados com as horas de trabalho e custos da empresa.')+' Materiais e insumos serão fornecidos pelo contratante e não são cobrados aqui.</p>':'')+
  '<div class="budget-service-picker">'+
@@ -345,17 +347,17 @@ export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
  '<button class="outlined-button" type="button" data-go="catalog">'+icon('clipboard',18)+' Importar catalogo SIURB/SINAPI</button>'+
  (draft.items.length?'<div class="budget-items">'+draft.items.map((item,index)=>itemRow(item,index,draft.pricing,calculated?.rows[index]||null,laborOnly)).join('')+'</div>':
  '<div class="fin-empty">Inclua ao menos um serviço para salvar o orçamento.</div>')+
- (subcontract?'<p class="fin-helper">Prazo comercial informado manualmente; cronograma por produção ainda não integrado.</p>':scheduleControls(data,draft))+
+ '</div>'+panel('schedule')+(subcontract?'<p class="fin-helper">Prazo comercial informado manualmente; cronograma por produção ainda não integrado.</p>':scheduleControls(data,draft))+'</div>'+panel('price')+
  '<div class="budget-section-heading"><h2>Formação do preço</h2></div>'+
- (!subcontract&&payrollUnreviewed?'<p class="fin-helper budget-audit-note"><strong>Conferência da folha CLT pendente:</strong> a empresa ainda utiliza percentuais iniciais para FGTS, INSS patronal, RAT e outros encargos. O preço calculado pode mudar após a conferência com a contabilidade. Antes de enviar a proposta, revise em <b>Mais → Encargos CLT da empresa</b>.</p>':'')+
+ (!subcontract&&payrollUnreviewed?'<p class="fin-helper budget-audit-note"><strong>Conferência da folha CLT pendente:</strong> a empresa ainda utiliza percentuais iniciais para FGTS, INSS patronal, RAT e outros encargos. O preço calculado pode mudar após a conferência com a contabilidade. Antes de enviar a proposta, revise em <b>Mais → Configurações → Encargos CLT da empresa</b>.</p>':'')+
  (!subcontract&&summary(data).missing?'<p class="fin-helper">O cálculo inclui os custos já cadastrados. Modelos de despesas ainda sem valor ficam fora da conta até serem preenchidos.</p>':'')+
  (!subcontract&&summary(data).assumedQuantities?'<p class="fin-helper">'+summary(data).assumedQuantities+' custo(s) variáveis utilizam 1 unidade/mês porque a quantidade não foi informada. Revise se necessário.</p>':'')+
  '<p class="fin-helper">'+(subcontract?'Preço por unidade contratada, despesas do item, imposto e margem. Não usa custos da equipe própria.':'O custo mensal é dividido pelos dias produtivos, horas por dia e profissionais. Cada serviço recebe seu valor pela produtividade HH/un; imposto e margem são aplicados automaticamente.')+'</p>'+
  (!subcontract?'<button type="button" data-action="budget-refresh-pricing" class="budget-refresh">'+icon('chart',18)+' Recalcular com os custos atuais (opcional)</button>':'')+
- '<div id="budget-price-preview" aria-live="polite">'+preview(draft)+'</div>'+
+ '<div id="budget-price-preview" aria-live="polite">'+preview(draft)+'</div></div>'+
  (err?error(err):'')+
  '<button class="gold-button budget-save-button" type="submit"'+(needsReview(draft)||locked?' disabled':'')+'>'+icon('check',19)+(locked?' Proposta enviada / aprovada':' Salvar rascunho')+'</button></form>'+
- '<section class="budget-invite-panel"><h2>'+icon('mail',19)+' Aceite ou recusa do cliente</h2>'+
+ panel('documents')+'<section class="budget-invite-panel"><h2>'+icon('mail',19)+' Aceite ou recusa do cliente</h2>'+
  (invitation?
  '<p class="budget-invite-status '+e(invitation.status)+'">'+
  e(proposalResponseLabel(invitation.status))+
@@ -378,5 +380,5 @@ export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[]){
  '<p class="budget-pdf-model-label">'+icon('check',15)+' Proposta Signature · 3 páginas · CIVOLTEN</p>'+
  (draft.id?'<button type="button" class="fin-delete" data-action="budget-delete">'+icon('trash',18)+' Excluir orçamento</button>':'')+
  '<div class="fin-link-row"><button type="button" data-go="company">Configurar custo, imposto e margem '+icon('chevron',17)+'</button></div>'+
- printableBudget(draft,invitation)+'</section>';
+ '</div>'+printableBudget(draft,invitation)+'</section>';
 }

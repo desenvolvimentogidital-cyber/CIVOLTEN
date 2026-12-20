@@ -11,3 +11,9 @@ Base estável: 1.0, commit 4c518f3f2470cbce94a550cee2d6ef61f7f2104a. Desenvolvim
 - Separar detalhes de obra, incluindo terceirizadas, e formulários extensos em telas/abas por tarefa.
 - Revisar caminhos de retorno, legibilidade e consistência dos temas; adaptar e executar testes de navegador (roteiro antigo assume quatro atalhos).
 - Validação consolidada e homologação no aparelho antes de promover 1.1. Não excluir recursos nem contratar serviços pagos.
+
+## Segundo bloco
+- Obras próprias: resumo, serviços, produção, materiais, medições, equipe/horas, financeiro e documentos em seções selecionáveis.
+- Obras terceirizadas: lista de obras e detalhes individuais; produção, materiais e contas separadas.
+- Orçamentos: dados, serviços, condições, cronograma, preço e documentos. Campos mantidos no mesmo formulário; rascunho preservado ao trocar seções, sem alterações nas regras de preço e aceite.
+- Tema e indicação de seleção ajustados. Próxima validação inclui navegador local com backend simulado; não substitui homologação Android.

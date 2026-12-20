@@ -18,6 +18,10 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - name: Instalar navegador para teste de usabilidade
+        run: npx playwright install --with-deps chromium
+      - name: Validar navegação em navegador com backend simulado
+        run: CIVOLTEN_E2E=true npm run build && node tests/navigation-browser.cjs
   database:
     runs-on: ubuntu-24.04
     services:
