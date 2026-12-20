@@ -10,3 +10,14 @@ Execução 50545479552 aprovada em web e PostgreSQL descartável. Migração mat
 
 ## Quarto bloco — segurança de solicitações
 Execução 50554095126 aprovada. Auditoria das funções públicas confirmou que consulta/resposta de propostas exigem token de 64 caracteres; revogação exige conta proprietária; upload exige token de solicitação e janela temporal; push runtime não possui acesso SELECT para anon/authenticated. Identificado risco de roteamento do site pela configuração mais recente da empresa. Migração proposta fixa destinatário em esquema privado, inicializa apenas se existir exatamente uma empresa e histórico compatível, não inclui UUID real no código. Bloqueia decisão nula no aceite sem mudar a interface. Teste SQL cobre nova conta, duplicidade de telefone, permissões e aceite. A migração ainda não foi aplicada. Proteção de senhas vazadas continua pendente de avaliação de disponibilidade no plano; alertas SECURITY DEFINER não equivalem, por si só, a vulnerabilidade comprovada.
+
+## Candidata consolidada 0.16 — 20/12/2026
+Validação 50554406128 aprovada: suíte Node, build web, testes PostgreSQL de estoque e roteamento/aceite. Migração site_route_security_v1 aplicada em produção; consulta confirmou rota única e correta, zero pedidos com destinatário divergente, esquema privado inacessível a anon/authenticated, acesso público às funções de formulário e aceite preservado. Auditoria Supabase revisada: alertas de SECURITY DEFINER permanecem nas RPCs intencionais; tabelas privadas sem políticas de acesso direto permanecem bloqueadas. Proteção de senha vazada exige Pro conforme documentação oficial; não contratada. Não equivale a auditoria independente completa. A emissão oficial de NFS-e continua condicionada às credenciais e autorização fiscal; não liberar transmissão real. Versão Android 16/0.16 com applicationId br.com.civolten.app e chave permanente preservados.
+
+### Checklist de homologação antes da versão 1.0
+1. Instalar APK assinado por cima da versão anterior, sem desinstalar. Conferir login, recuperação e registros anteriores.
+2. Em conta de teste, cadastrar cliente, orçamento, conferir PDF e valores; registrar aceite e OS; distribuir equipe e medir produção; gerar recebível integral OU parcelas; conferir agenda, baixa e estorno.
+3. Em obra em execução, cadastrar material, entrada, saída vinculada e devolução; conferir saldo, custo e rentabilidade sem duplicar caixa. Verificar bloqueios de saldo insuficiente e obra encerrada.
+4. Abrir a mesma conta em segundo aparelho, atualizar dados e conferir sincronização; testar perda de conexão, reenvio e retorno ao app.
+5. Conferir o formulário real do site e link de proposta com autorização e dados de teste; revisar permissões, notificações, PDF/compartilhamento e telas no Android. Não emitir NFS-e real durante teste.
+6. Registrar evidências, corrigir falhas e somente então promover a versão 1.0. Não publicar automaticamente na loja.
