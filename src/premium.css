@@ -99,3 +99,17 @@ html,body{background:var(--bg);color:var(--text)}
 @media(max-width:350px){#app .app-scroll{padding-inline:11px}#app .cv11-kpi{padding:10px 7px;gap:6px}#app .cv12-kpi-icon{flex-basis:21px}.cv12-kpi-icon svg{width:20px}.cv12-kpi-copy small{font-size:10px}#app .shortcut{font-size:10px}.cv12-brand{font-size:19px}}
 @media(prefers-reduced-motion:reduce){#app *, .editor-dialog *{scroll-behavior:auto!important;transition-duration:0s!important;animation-duration:0s!important}}
 }
+
+/* Revisão das capturas reais. */
+@media screen{
+.cv12-header-button{position:relative}.cv12-header-button .reply-bell-count{top:0;right:0;min-width:17px;height:17px;font-size:10px;background:#e33d47;border:1px solid #ff969b;color:#fff;box-shadow:none}
+#app .cv11-sector .cv11-account{padding:8px 4px 11px;border-bottom:1px solid var(--soft)}
+#app .cv11-sector .cv11-account svg{width:25px;height:25px}
+#app .cv11-sector .cv11-menu-row{min-height:59px}
+#app .cv11-sector .cv11-mode{margin-top:2px}
+#app .cv12-cash .cv12-kpi-icon{background:linear-gradient(145deg,#d8a6413b,#f6bc2015);border:1px solid #dbab4655}
+#app .cv11-home .welcome-text span{font-size:12px}
+#app .cv11-home .fin-helper{font-size:11px}
+#app .cv11-home .cv11-menu-row{min-height:56px}
+#app .cv11-home .cv11-menu-icon{height:34px;flex-basis:34px}
+}

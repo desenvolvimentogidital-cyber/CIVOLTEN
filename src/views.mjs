@@ -75,11 +75,11 @@ function nav(view,siteUnread=0){
  '<button type="button" data-go="'+id+'" class="nav-item '+(id===view?'active':'')+'" '+(id===view?'aria-current="page"':'')+'>'+
  icon(ic,24)+'<span>'+label+'</span>'+(id==='more'&&siteUnread?'<span class="nav-notice-badge">'+(siteUnread>99?'99+':siteUnread)+'</span>':'')+'</button>').join('')+'</nav>';
 }
-function top(){
- return '<header class="app-header"><button type="button" class="cv12-header-button" data-go="more" aria-label="Abrir menu">'+icon('menu',23)+'</button><button type="button" class="cv12-brand" data-go="home" aria-label="CIVOLTEN — início">'+MARK+'<span>CIVOL<b>TEN</b></span></button><button type="button" class="cv12-header-button" data-action="notifications" aria-label="Notificações">'+icon('bell',22)+'</button></header>';
+function top(unread=0){
+ return '<header class="app-header"><button type="button" class="cv12-header-button" data-go="more" aria-label="Abrir menu">'+icon('menu',23)+'</button><button type="button" class="cv12-brand" data-go="home" aria-label="CIVOLTEN — início">'+MARK+'<span>CIVOL<b>TEN</b></span></button><button type="button" class="cv12-header-button" data-action="notifications" aria-label="Notificações">'+icon('bell',22)+(unread?'<span class="reply-bell-count">'+(unread>99?'99+':unread)+'</span>':'')+'</button></header>';
 }
-export function shell(view,content,siteUnread=0){
- return '<div class="app-screen">'+top()+'<div class="app-scroll">'+content+'</div>'+
+export function shell(view,content,siteUnread=0,replyUnread=0){
+ return '<div class="app-screen">'+top(siteUnread+replyUnread)+'<div class="app-scroll">'+content+'</div>'+
   '<div class="edge-glint" aria-hidden="true"></div><div class="industrial-skyline app-skyline" aria-hidden="true"></div>'+nav(view,siteUnread)+'</div>';
 }
 function metric(title,iconName,value,accent=false){
@@ -107,7 +107,7 @@ export function homeView(data,user,siteUnread=0){
    newest.budgetSnapshot?.customer||newest.respondentName||'Cliente'):'';
  return '<div class="dashboard">'+
   '<div class="welcome-row"><div class="avatar-outline">'+icon('user',25)+'</div><div class="welcome-text"><h1>Olá, '+e(first)+'</h1>'+
-  '<span>Bem-vindo ao seu painel</span></div><button class="small-square" type="button" data-action="notifications" aria-label="Notificações">'+icon('bell',23)+(unseen.length+siteUnread?'<span class="reply-bell-count">'+(unseen.length+siteUnread>99?'99+':unseen.length+siteUnread)+'</span>':'')+'</button></div>'+
+  '<span>Bem-vindo ao seu painel</span></div></div>'+
   '<div class="horizontal-glow"></div><section class="metric-grid" aria-label="Resumo da empresa">'+
   metric('Custos fixos','coins',brl(s.fixed))+metric('Custos variáveis','chart',brl(s.variable))+
   metric('Funcionários','users',String(count))+metric('Custo mensal','calendar',brl(s.total),true)+

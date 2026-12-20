@@ -36,3 +36,5 @@ test('obras terceirizadas abrem primeiro a lista e não expõem todas as operaç
  const b={id:'x',project:'Obra piloto',customer:'Cliente',demo:false,commercial:{laborOnly:true},pricing:{mode:'subcontract'}};
  const html=subcontractOrdersView([b],[],[],[]);assert.match(html,/data-action="sub-order-open" data-id="x"/);assert.doesNotMatch(html,/data-action="sub-order-new"/);
 });
+
+test('cabeçalho premium centraliza avisos de clientes e site sem duplicar o sino',()=>{const h=shell('home',essentialHome(fresh(),{},2),2,3);assert.equal((h.match(/data-action="notifications"/g)||[]).length,1);assert.match(h,/reply-bell-count">5</);});

@@ -127,7 +127,7 @@ function render(){
  else if(state.view==='catalog')html=catalogView(state.data,state.catalogCategory,state.catalogBack,state.catalogImport,state.catalogSearch);
  else if(state.view==='budget-edit')html=budgetEditorView(state.data,state.budgetDraft,state.budgetError,state.budgetCatalogSearch,[...state.nfseClients,...state.individualClients],state.budgetSection);
  else html=moreView(state.user,state.data,newSiteLeadCount(state.siteLeads),state.pushState,state.pushBusy);
- mount.innerHTML=shell(state.view,html,newSiteLeadCount(state.siteLeads));
+ mount.innerHTML=shell(state.view,html,newSiteLeadCount(state.siteLeads),unreadReplies(state.data).length);
  // Orçamentos com link já enviado ou obra aprovada são somente leitura.
  // O PDF mantém o mesmo conteúdo que foi apresentado ao cliente.
  if(state.view==='budget-edit'&&state.budgetDraft?.id&&

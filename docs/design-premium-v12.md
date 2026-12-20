@@ -11,3 +11,6 @@ Base estável: 1.1 (952d41769a6f347ef8fc5ba3686fb3a02f09b36c). Referência: segu
 ## Validação
 - Suite automatizada existente, banco descartável, navegador simulado com capturas de tela, larguras 320/360/412px.
 - Comparação visual e homologação física ainda pendentes. A referência é uma composição gerada, não especificação pixel a pixel; ajustes respeitam tamanhos de tela e dados existentes.
+
+## Revisão visual 2
+Capturas reais da execução 50624958905 (login, início, módulos, contas a receber e orçamento) inspecionadas. Identificado sino duplicado e modo de utilização antes dos módulos; revisão centraliza os avisos no cabeçalho com contagem combinada, prioriza módulos e disponibiliza relatórios diretamente. Logo original mantido, sem valores/fotos decorativos inventados. Capturas novas sem toast inicial, teste de regressão do sino. A comparação visual não é identidade pixel a pixel com o pôster gerado; detalhes de impressão e regras de negócio continuam fora da mudança.
