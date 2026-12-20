@@ -7,6 +7,6 @@ export const taskSections={
 export function selectedSection(type,value){const rows=taskSections[type]||[];return rows.some(([key])=>key===value)?value:rows[0]?.[0];}
 export function taskMenu(type,value){
  const active=selectedSection(type,value);
- return '<nav class="cv11-task-menu" aria-label="Seções">'+taskSections[type].map(([key,label,ic])=>'<button type="button" data-action="task-section" data-section="'+key+'" aria-pressed="'+(active===key)+'" class="'+(active===key?'active':'')+'">'+icon(ic,19)+'<span>'+e(label)+'</span></button>').join('')+'</nav>';
+ return '<nav class="cv11-task-menu" aria-label="Seções">'+taskSections[type].map(([key,label,ic],index)=>'<button type="button" data-action="task-section" data-section="'+key+'" aria-pressed="'+(active===key)+'" class="'+(active===key?'active':'')+'">'+(type==='budget'?'<span class="cv12-step-index">'+(index+1)+'</span>':icon(ic,19))+'<span>'+e(label)+'</span></button>').join('')+'</nav>';
 }
 export function taskPanel(key,active){return '<div class="cv11-task-panel" data-task-panel="'+key+'"'+(key===active?'':' hidden')+'>';}

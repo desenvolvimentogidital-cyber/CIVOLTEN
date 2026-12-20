@@ -1,7 +1,7 @@
-name: CIVOLTEN validação 1.1
+name: CIVOLTEN validação 1.2
 on:
   push:
-    branches: ['feature/usabilidade-v11']
+    branches: ['feature/design-premium-v12']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +22,13 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Validar navegação em navegador com backend simulado
         run: CIVOLTEN_E2E=true npm run build && node tests/navigation-browser.cjs
+      - name: Arquivar capturas de tela da interface
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CIVOLTEN-1.2-capturas
+          path: test-artifacts/premium-*.png
+          if-no-files-found: ignore
   database:
     runs-on: ubuntu-24.04
     services:

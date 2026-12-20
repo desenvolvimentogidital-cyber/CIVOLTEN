@@ -35,11 +35,11 @@ export function worksView(data){
  const p=workProgress(w,data.workLogs,data.measurements);
  const physical=fieldSummary(w,data);
  return '<button type="button" class="work-order-row" data-action="work-open" data-id="'+e(w.id)+'">'+
- '<small>'+e(w.contractRef)+' · '+(statusLabel[w.status]||w.status)+'</small><strong>'+e(w.project||w.customer)+'</strong>'+
+ '<small class="cv12-work-status '+(w.status==='completed'?'is-done':w.status==='in_progress'?'is-active':'')+'">'+e(w.contractRef)+' · '+e(statusLabel[w.status]||w.status)+'</small><strong>'+e(w.project||w.customer)+'</strong>'+
  '<span>'+e(w.customer)+' · Contrato '+money(Math.round(w.contractValue*100))+'</span>'+
  '<span>Medido '+money(p.approvedCents)+' · '+numberBR(p.percent)+'% do valor contratado</span>'+
  '<span>Campo digital: '+numberBR(physical.percentage)+'% de avanço físico · '+
-  physical.done+'/'+physical.total+' serviços concluídos</span>'+
+  physical.done+'/'+physical.total+' serviços concluídos</span><span class="cv12-work-progress" role="progressbar" aria-label="Avanço físico" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.max(0,Math.min(100,physical.percentage))+'"><span style="width:'+Math.max(0,Math.min(100,physical.percentage))+'%"></span></span>'+
  '</button>';
  }).join('')+'</div>':
  '<p class="fin-empty">Nenhuma obra aprovada. Abra um orçamento comercial salvo e registre o aceite real do cliente para criar a ordem de serviço.</p>')+
