@@ -24,7 +24,7 @@ const status=draft=>needsReview(draft)?
  '<div class="budget-legacy-note"><p class="fin-helper">Este orçamento foi criado com referências anteriores. Para utilizar como proposta comercial, revise os serviços, a produtividade e os custos reais da empresa.</p>'+
  '<button type="button" class="outlined-button" data-action="budget-regularize">'+icon('edit',16)+' Revisar para uso comercial</button></div>':'';
 function error(msg){return '<p class="form-error" role="alert">'+e(msg)+'</p>';}
-export function budgetsView(data){
+export function budgetsView(data,mode='complete'){
  const rows=(data.budgets||[]).slice().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
  const replies=unreadReplies(data).length;
  const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
@@ -36,10 +36,10 @@ export function budgetsView(data){
  return '<section class="fin-screen budget-screen budget-dashboard">'+header('Orçamentos','home')+
  '<p class="fin-intro">Gerencie orçamentos, propostas e acompanhe suas obras de forma integrada.</p>'+
  '<button class="gold-button budget-new-button budget-dashboard-new" type="button" data-action="budget-new">'+icon('file',30)+'<span><strong>Novo orçamento CIVOLTEN</strong><small>Criar orçamento ou proposta comercial</small></span>'+icon('chevron',22)+'</button>'+
- '<div class="budget-tool-grid">'+card('catalog','clipboard','Catálogo de serviços','SIURB/SINAPI · composições e preços')+
+ (mode==='essential'?'<div class="cv11-menu"><button type="button" class="cv11-menu-row" data-go="clients">'+icon('users',22)+'<span><b>Clientes</b><small>Consultar e cadastrar</small></span>'+icon('chevron',17)+'</button><button type="button" class="cv11-menu-row" data-go="inbox">'+icon('mail',22)+'<span><b>Respostas dos clientes</b><small>'+replies+' nova(s)</small></span>'+icon('chevron',17)+'</button><button type="button" class="cv11-menu-row" data-go="commercial">'+icon('clipboard',22)+'<span><b>Mais opções comerciais</b><small>Catálogo e solicitações</small></span>'+icon('chevron',17)+'</button></div>':'<div class="budget-tool-grid">'+card('catalog','clipboard','Catálogo de serviços','SIURB/SINAPI · composições e preços')+
  card('inbox','mail','Central de respostas','Aceites e recusas',replies)+card('works','hardhat','Obras e medições','Acompanhamento de obras')+
  card('company','settings','Precificação','Custos, encargos e margens')+'</div>'+
- '<div class="budget-dashboard-metrics">'+metric('clipboard',monthly,'Orçamentos','Este mês')+metric('mail',pending,'Propostas','Aguardando resposta')+metric('hardhat',works,'Obras','Em andamento')+'</div>'+
+ '<div class="budget-dashboard-metrics">'+metric('clipboard',monthly,'Orçamentos','Este mês')+metric('mail',pending,'Propostas','Aguardando resposta')+metric('hardhat',works,'Obras','Em andamento')+'</div>')+
  '<h2 class="budget-dashboard-list-title">Meus orçamentos <span>'+rows.length+'</span></h2>'+
  (rows.length?'<div class="budget-list">'+rows.map(b=>{
   let price=null;try{price=priceBudget(b)}catch{/* registros antigos devem continuar acessíveis */}

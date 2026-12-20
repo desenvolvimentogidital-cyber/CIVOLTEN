@@ -47,7 +47,14 @@ export function dueAgendaView(data,today=localToday()){
  (a.months.length?a.months.map(m=>'<div class="budget-item-totals"><p><b>'+e(labelMonth(m.month))+'</b></p><p>A receber: '+money(m.income)+'</p><p>A pagar: '+money(m.expense)+'</p><p>Diferença prevista: '+money(m.balance)+'</p></div>').join(''):'<p class="fin-helper">Sem vencimentos futuros registrados.</p>')+
  '<p class="fin-helper">Não inclui atrasados, saldos bancários, custos sem lançamento ou contas já baixadas. Diferença prevista não é lucro nem saldo bancário.</p></details></section>';
 }
-export function financeView(data,month=currentMonth(),filter='all'){
+export function financeView(data,month=currentMonth(),filter='all',section='finance'){
+ const back=title=>header(title).replace('data-go="home"','data-go="finance-hub"');
+ if(section==='finance-agenda')return '<section class="fin-screen">'+back('Agenda financeira')+dueAgendaView(data)+'</section>';
+ if(section==='finance-income'||section==='finance-expense'){
+  const income=section==='finance-income',kind=income?'income':'expense';
+  const a=dueAgenda(data),open=a.overdue[kind]+a.today[kind]+a.upcoming[kind];
+  return '<section class="fin-screen">'+back(income?'Contas a receber':'Contas a pagar')+'<div class="fin-kpi-grid">'+card('Em aberto · todos os períodos',open,true)+card('Em atraso',a.overdue[kind])+'</div>'+(a.invalidCount?'<p class="fin-helper" role="alert">Há lançamentos inválidos na agenda; revise no Financeiro.</p>':'')+'<button type="button" class="gold-button" data-action="'+(income?'new-income':'new-expense')+'">'+icon('plus',20)+(income?' Nova receita':' Nova despesa')+'</button>'+periodInput(month)+'<h2>Lançamentos do período</h2>'+entryList(reportRows(data,month).filter(x=>x.kind===kind))+'<button type="button" class="outlined-button" data-go="finance-agenda">Todos os vencimentos</button></section>';
+ }
  const s=monthSummary(data,month),today=localToday();
  const entries=reportRows(data,month).filter(x=>filter==='all'||x.kind===filter);
  return '<section class="fin-screen">'+header('Financeiro')+periodInput(month)+

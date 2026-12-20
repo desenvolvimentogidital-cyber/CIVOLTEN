@@ -1,5 +1,6 @@
 import {brl,employeeCost,fixedMonthly,variableMonthly,variableQuantity,summary,fmt} from './calc.mjs';
 import {costPresetsMissing} from './cost-presets.mjs';
+import {navItems,activeNav} from './navigation.mjs';
 import {unreadReplies} from './proposal-inbox.mjs';
 import {payrollConfig,payrollPreset} from './payroll.mjs';
 const SHAPES={
@@ -64,7 +65,7 @@ export function authView(mode='login',error='',busy=false){
   '<footer class="auth-footer">'+icon('lock',18)+'<span>Acesse sua operação com segurança</span></footer></main>';
 }
 function nav(view,siteUnread=0){
- const items=[['home','Início','home'],['costs','Custos','coins'],['team','Equipe','users'],['more','Mais','more']];
+ const items=navItems;view=activeNav(view);
  return '<nav class="bottom-nav" aria-label="Navegação">'+items.map(([id,label,ic])=>
  '<button type="button" data-go="'+id+'" class="nav-item '+(id===view?'active':'')+'" '+(id===view?'aria-current="page"':'')+'>'+
  icon(ic,24)+'<span>'+label+'</span>'+(id==='more'&&siteUnread?'<span class="nav-notice-badge">'+(siteUnread>99?'99+':siteUnread)+'</span>':'')+'</button>').join('')+'</nav>';

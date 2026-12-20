@@ -1,4 +1,6 @@
 import {installVoiceFields} from './voice-fields.mjs';
+import {sectors,newRoutes,readMode,writeMode} from './navigation.mjs';
+import {essentialHome,groupedMenu,sectorView} from './navigation-ui.mjs';
 import {auditBudgetFinancials,auditWorkBilling,auditMonthlyCosts} from './financial-audit.mjs';
 import {createClient} from '@supabase/supabase-js';
 import {clientsView} from './clients-ui.mjs';
@@ -73,7 +75,7 @@ const mount=document.getElementById('app');
 const modal=document.getElementById('editor-dialog');
 const toastNode=document.getElementById('toast');
 const state={
- user:null,data:fresh(),view:'home',costTab:'fixed',finMonth:currentMonth(),finFilter:'all',quoteHours:'8',quoteExtra:'0',authMode:recoveryToken?'newpass':'login',
+ user:null,data:fresh(),view:'home',displayMode:'essential',costTab:'fixed',finMonth:currentMonth(),finFilter:'all',quoteHours:'8',quoteExtra:'0',authMode:recoveryToken?'newpass':'login',
  cloudError:null,budgetDraft:null,budgetError:'',workId:null,replyId:null,replyFilter:'all',replySearch:'',siteLeads:[],siteLeadsInitialized:false,siteLeadsLoading:false,siteLeadsError:'',pushState:'inactive',pushBusy:false,fieldFilter:'all',fieldSearch:'',catalogCategory:'all',catalogBack:'budgets',catalogImport:null,catalogSearch:'',budgetCatalogSearch:'',
  authBusy:false,authError:'',busy:false,editor:null,toastTimer:null,
  individualClients:[],nfseDraft:null,nfseStep:1,nfseId:null,nfseDrafts:[],nfseClients:[],nfseLoaded:false,nfseLoading:false,nfseSaving:false,nfseLookup:false,nfseNotice:'',
@@ -91,7 +93,11 @@ function render(){
   return;
  }
  let html='';
- if(state.view==='home')html=homeView(state.data,state.user,newSiteLeadCount(state.siteLeads));
+ if(state.view==='home')html=(state.displayMode==='complete'?homeView:essentialHome)(state.data,state.user,newSiteLeadCount(state.siteLeads));
+ else if(sectors[state.view])html=sectorView(state.view,state.displayMode,state.data,newSiteLeadCount(state.siteLeads),state.pushState,state.pushBusy);
+ else if(state.view==='more')html=groupedMenu(state.user,state.displayMode,newSiteLeadCount(state.siteLeads));
+ else if(state.view==='tools-all')html=moreView(state.user,state.data,newSiteLeadCount(state.siteLeads),state.pushState,state.pushBusy);
+ else if(['finance-income','finance-expense','finance-agenda'].includes(state.view))html=financeView(state.data,state.finMonth,state.finFilter,state.view);
  else if(state.view==='costs')html=costsView(state.data,state.costTab);
  else if(state.view==='team')html=teamView(state.data);
  else if(state.view==='materials')html=materialsView(state.data);
@@ -108,7 +114,7 @@ function render(){
  else if(state.view==='profitability')html=profitabilityView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.cashLinks:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.data);
  else if(state.view==='sub-orders')html=subcontractOrdersView(state.agreementsOwner===state.user.id?state.profitBudgets:[],state.agreementsOwner===state.user.id?state.subOrders:[],state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsOwner===state.user.id?state.production:[],state.agreementsLoading,state.agreementsError,state.data.ledger,state.cashLinks,state.data);
  else if(state.view==='agreements')html=agreementsView(state.agreementsOwner===state.user.id?state.agreements:[],state.agreementsLoading,state.agreementsError,state.agreementsOwner===state.user.id?state.production:[],state.data.ledger,state.agreementsOwner===state.user.id?state.subOrders:[]);
- else if(state.view==='budgets')html=budgetsView(state.data);
+ else if(state.view==='budgets')html=budgetsView(state.data,state.displayMode);
  else if(state.view==='clients')html=clientsView([...state.nfseClients,...state.individualClients],state.nfseNotice);
  else if(state.view==='nfse')html=nfseView(state.nfseDraft||nfseNewDraft(state.data.company),state.nfseStep,(state.data.budgets||[]).filter(b=>b.demo===false),{drafts:state.nfseDrafts,clients:state.nfseClients,loaded:state.nfseLoaded,notice:state.nfseNotice});
  else if(state.view==='site-leads')html=siteLeadsView(state.siteLeads,state.siteLeadsLoading,state.siteLeadsError);
@@ -134,6 +140,7 @@ function render(){
  }
 }
 async function loadForUser(user){
+ state.displayMode=readMode(localStorage,user.id);
  state.cloudError=null;
  try{
   state.data=await fetchRemote(auth,user.id);
@@ -244,7 +251,7 @@ async function signOut(){
 }
 function go(view){
  if(view==='soon'){delayToast('Este recurso será construído na próxima etapa.');return;}
- if(!['home','costs','team','more','finance','reports','company','appearance','subcontracts','contractors','agreements','profitability','sub-orders','budgets','budget-edit','catalog','works','work-detail','field-progress','inbox','inbox-detail','site-leads','nfse','materials','clients'].includes(view))return;
+ if(!['home','costs','team','more','finance','reports','company','appearance','subcontracts','contractors','agreements','profitability','sub-orders','budgets','budget-edit','catalog','works','work-detail','field-progress','inbox','inbox-detail','site-leads','nfse','materials','clients',...newRoutes].includes(view))return;
  if(['clients','budget-edit'].includes(view)){void refreshNfseRecords(true);}
  if(view==='nfse'&&!state.nfseDraft){
   state.nfseDraft=nfseNewDraft(state.data.company);state.nfseStep=1;
@@ -2003,6 +2010,7 @@ mount.addEventListener('click',async event=>{
  if(b.dataset.finFilter){state.finFilter=b.dataset.finFilter;render();return;}
  if(b.dataset.themeChoice){await chooseTheme(b.dataset.themeChoice);return;}
  const action=b.dataset.action;
+ if(action==='interface-mode'){if(state.user){state.displayMode=writeMode(localStorage,state.user.id,b.dataset.mode);render();}return;}
  if(action==='production-new'){openProduction(b.dataset.id);return;}
  if(action==='production-approve'){openProduction(b.dataset.id,'approved');return;}
  if(action==='production-reject'){openProduction(b.dataset.id,'rejected');return;}

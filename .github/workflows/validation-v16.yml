@@ -1,7 +1,7 @@
-name: CIVOLTEN validação 0.16
+name: CIVOLTEN validação 1.1
 on:
   push:
-    branches: ['feature/finalizacao-v016']
+    branches: ['feature/usabilidade-v11']
   workflow_dispatch:
 permissions:
   contents: read
