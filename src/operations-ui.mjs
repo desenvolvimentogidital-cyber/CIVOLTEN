@@ -27,7 +27,7 @@ export function worksView(data){
  const orders=(data.works||[]).slice().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
  const counts={approved:0,in_progress:0,completed:0,cancelled:0};
  for(const w of orders)counts[w.status]=(counts[w.status]||0)+1;
- return '<section class="fin-screen work-screen">'+head('Obras e execução','home')+
+ return '<section class="fin-screen work-screen">'+head('Obras e execução','work-hub')+
  '<p class="fin-intro">Do aceite da proposta à execução da mão de obra, medição e recebimento. Todos os registros ficam vinculados à obra e salvos no Supabase.</p>'+
  '<div class="work-kpis">'+metric('Obras em execução',counts.in_progress)+metric('Aguardando início',counts.approved)+
  metric('Concluídas',counts.completed)+'</div>'+

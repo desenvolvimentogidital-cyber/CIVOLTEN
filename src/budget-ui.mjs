@@ -306,7 +306,7 @@ export function budgetEditorView(data,draft,err='',pickerSearch='',clients=[],se
 (locked?'<p class="fin-helper budget-labor-scope"><b>Proposta enviada ou aprovada e congelada.</b> Os valores e condições não podem ser alterados. É possível excluir o orçamento com confirmação, sem apagar o histórico de aceite, obra e financeiro.</p>':'')+
  taskMenu('budget',active)+'<form id="budget-form" class="budget-form" novalidate'+(active==='documents'?' hidden':'')+'>'+panel('details')+
  '<div class="budget-editor-head"><span>Rascunho · '+(draft.id?'edição':'novo')+'</span>'+
- '<p>Ao salvar, o orçamento fica privado na sua conta. Os itens e custos não alteram Financeiro, contratos ou estoque.</p></div>'+
+ '<p>Preencha as seções acima na ordem que preferir. Salvar mantém o orçamento privado e não movimenta o financeiro ou estoque.</p></div>'+
  field('Título do orçamento','title',draft.title,'text','maxlength="180" required')+
  '<label class="modal-field"><span>Selecionar cliente cadastrado (opcional)</span><select data-budget-field="customerSelect"><option value="">Informar nome manualmente</option>'+clients.map(c=>'<option value="'+e(c.id)+'"'+(draft.customerRef?.id===c.id?' selected':'')+'>'+e(c.legal_name)+' · '+e(c.kind==='cpf'?'CPF '+c.cpf:'CNPJ '+c.cnpj)+'</option>').join('')+'</select></label>'+field('Cliente','customer',draft.customer,'text','maxlength="180" required')+
  field('Obra / projeto','project',draft.project,'text','maxlength="180"')+

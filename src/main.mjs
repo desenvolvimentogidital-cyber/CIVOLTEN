@@ -2014,6 +2014,7 @@ mount.addEventListener('click',async event=>{
  if(b.dataset.themeChoice){await chooseTheme(b.dataset.themeChoice);return;}
  const action=b.dataset.action;
  if(action==='task-section'){
+  if(state.busy)return;
   if(state.view==='budget-edit')state.budgetSection=selectedSection('budget',b.dataset.section);
   else if(state.view==='work-detail')state.workSection=selectedSection('work',b.dataset.section);
   else if(state.view==='sub-orders'&&state.subBudgetId)state.subSection=selectedSection('sub',b.dataset.section);
